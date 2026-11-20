@@ -55,13 +55,14 @@ class ThingSpeak {
   }
 
   /// Saves new channel entries for [field] (paired with ThingSpeak [device]). Returns how many were added.
-  /// The first sync takes only the latest entry; later syncs take every entry since the last saved one.
+  /// The first sync imports the last 100 entries (so the dashboard has history); later syncs take every
+  /// entry since the last saved one.
   static Future<int> sync(Field field, Device device) async {
     final channel = device.channelId;
     if (channel == null || !_busy.add(field.id)) return 0;
     try {
       final last = await Db.latestReadingTime(field.id);
-      final list = await feeds(channel, device.readKey, results: last == null ? 1 : 20);
+      final list = await feeds(channel, device.readKey, results: last == null ? 100 : 20);
       final readings = [for (final f in list) ?Reading.fromThingSpeak(f)]
           .where((r) => last == null || r.ts.isAfter(last))
           .toList();
