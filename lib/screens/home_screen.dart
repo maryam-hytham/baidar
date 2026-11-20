@@ -125,8 +125,8 @@ class _HomeContent extends StatelessWidget {
     final hasDevice = field.deviceId != null;
     final online = device?.online ?? false;
     final stale = r != null && !r.fresh && !r.manual; // device went quiet
-    final a = r == null ? null : analyze(field, r);
-    final alerts = alertsFor(field, r, device);
+    final a = r == null ? null : analyze(field, r, weather);
+    final alerts = alertsFor(field, r, device, weather);
 
     final statusColor = !hasDevice ? Tone.neutral.fg : (online ? Tone.good.fg : Tone.warn.fg);
     final statusText = [

@@ -11,6 +11,7 @@ import '../logic/analysis.dart';
 import '../logic/ml.dart';
 import '../models/models.dart';
 import '../services/db.dart';
+import '../services/weather.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -107,6 +108,7 @@ class _FieldDashboardState extends State<_FieldDashboard> {
   DashSpan _span = DashSpan.week;
   late Stream<List<Reading>> _readings = _query();
   bool _models = Models.loaded;
+  Weather? _weather;
 
   Stream<List<Reading>> _query() => Db.readingsSince(widget.field.id, DateTime.now().subtract(_span.duration));
 
@@ -114,6 +116,7 @@ class _FieldDashboardState extends State<_FieldDashboard> {
   void initState() {
     super.initState();
     if (!_models) Models.load().then((_) => mounted ? setState(() => _models = true) : null);
+    WeatherService.get(widget.field.lat, widget.field.lng).then((w) => mounted ? setState(() => _weather = w) : null);
   }
 
   @override
@@ -142,7 +145,13 @@ class _FieldDashboardState extends State<_FieldDashboard> {
               body: context.tr('dash_empty_b'),
             );
           }
-          return DashboardContent(field: widget.field, device: widget.device, readings: rs, span: _span);
+          return DashboardContent(
+            field: widget.field,
+            device: widget.device,
+            readings: rs,
+            span: _span,
+            weather: _weather,
+          );
         },
       ),
     ],
@@ -156,7 +165,9 @@ class DashboardContent extends StatelessWidget {
     required this.device,
     required this.readings,
     required this.span,
+    this.weather,
   });
+  final Weather? weather;
   final Field field;
   final Device? device;
   final List<Reading> readings;
@@ -165,9 +176,9 @@ class DashboardContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final last = readings.last;
-    final a = analyze(field, last);
-    final warnings = alertsFor(field, last, device).where((x) => x.warning).length;
-    final irrLevels = [for (final r in readings) analyzeIrrigation(field, r).level];
+    final a = analyze(field, last, weather);
+    final warnings = alertsFor(field, last, device, weather).where((x) => x.warning).length;
+    final irrLevels = [for (final r in readings) analyzeIrrigation(field, r, weather).level];
     final start = DateTime.now().subtract(span.duration);
     double x(Reading r) => r.ts.difference(start).inMinutes / 60.0; // hours since start
     final maxX = span.duration.inMinutes / 60.0;
@@ -215,6 +226,17 @@ class DashboardContent extends StatelessWidget {
               timeAgo(context, last.ts),
             ),
             _Kpi(Icons.timeline, context.tr('dash_readings'), '${readings.length}', Tone.neutral, context.tr(span.key)),
+            if (weather != null)
+              _Kpi(
+                Icons.wb_sunny_outlined,
+                context.tr('weather_today'),
+                '${f0(weather!.tMax)}° / ${f0(weather!.tMin)}°',
+                weather!.rain48h > 25 ? Tone.ok : Tone.neutral,
+                context.tr('w_kpi_sub', {
+                  'r': f1(weather!.rainToday),
+                  's': weather!.sunHours == null ? '—' : f1(weather!.sunHours!),
+                }),
+              ),
           ],
         ),
         gap16,

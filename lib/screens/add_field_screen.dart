@@ -12,7 +12,8 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'pair_device_screen.dart';
 
-const _defaultCenter = LatLng(31.95, 35.93);
+/// Map starts over Sohar / Al-Batinah until the farmer picks a place.
+const _defaultCenter = LatLng(24.35, 56.71);
 
 class AddFieldScreen extends StatefulWidget {
   const AddFieldScreen({super.key});
@@ -26,7 +27,7 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
   final _area = TextEditingController();
   final _days = TextEditingController(text: '120');
   final _map = MapController();
-  String _crop = 'wheat', _soil = 'loam';
+  String _crop = 'wheat', _soil = 'loamy';
   DateTime _start = DateTime.now();
   LatLng? _point;
   bool _busy = false, _locating = false;

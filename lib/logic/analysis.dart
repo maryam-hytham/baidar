@@ -19,7 +19,7 @@ String f1(double v) => v.toStringAsFixed(1);
 String f0(double v) => v.round().toString();
 
 // ---------------------------------------------------------------------------
-// Crops & soils offered in "Add field", and how they map to the models' labels
+// Crops & soils offered in "Add field": only the ones BOTH models were trained on
 // ---------------------------------------------------------------------------
 
 class CropInfo {
@@ -31,22 +31,43 @@ class CropInfo {
   String get key => 'crop_$id';
 }
 
+/// Crops in both training sets (fertilizer: 25 crop labels, irrigation: 13; these 12 are shared,
+/// with Rice/Paddy counted once).
 const crops = <CropInfo>[
   CropInfo('wheat', fertName: 'Wheat', irrName: 'Wheat'),
   CropInfo('barley', fertName: 'Barley', irrName: 'Barley'),
+  CropInfo('maize', fertName: 'Maize', irrName: 'Maize'),
+  CropInfo('rice', fertName: 'Rice', irrName: 'Rice'),
+  CropInfo('millets', fertName: 'Millets', irrName: 'Millets'),
+  CropInfo('sugarcane', fertName: 'Sugarcane', irrName: 'Sugarcane'),
+  CropInfo('cotton', fertName: 'Cotton', irrName: 'Cotton'),
+  CropInfo('soybean', fertName: 'Soybean', irrName: 'Soybean'),
+  CropInfo('groundnut', fertName: 'Ground Nuts', irrName: 'Ground Nuts'),
+  CropInfo('pulses', fertName: 'Pulses', irrName: 'Pulses'),
+  CropInfo('oil_seeds', fertName: 'Oil Seeds', irrName: 'Oil Seeds'),
+  CropInfo('tobacco', fertName: 'Tobacco', irrName: 'Tobacco'),
+];
+
+/// Crops from earlier versions of the app. Not offered any more, but fields saved with them
+/// still open (a crop missing from a model uses that model's fallback crop).
+const _legacyCrops = <CropInfo>[
   CropInfo('tomato', fertName: 'Tomato'),
   CropInfo('potato', fertName: 'Potato'),
-  CropInfo('olive'),
-  CropInfo('date_palm'),
-  CropInfo('maize', fertName: 'Maize', irrName: 'Maize'),
-  CropInfo('cucumber'),
-  CropInfo('onion'),
   CropInfo('lentil', fertName: 'Masoor', irrName: 'Pulses'),
   CropInfo('chickpea', fertName: 'Gram', irrName: 'Pulses'),
+  CropInfo('olive'),
+  CropInfo('date_palm'),
+  CropInfo('cucumber'),
+  CropInfo('onion'),
   CropInfo('watermelon'),
 ];
 
-CropInfo cropById(String id) => crops.firstWhere((c) => c.id == id, orElse: () => crops.first);
+bool isOfferedCrop(String id) => crops.any((c) => c.id == id);
+
+CropInfo cropById(String id) => crops.firstWhere(
+  (c) => c.id == id,
+  orElse: () => _legacyCrops.firstWhere((c) => c.id == id, orElse: () => crops.first),
+);
 
 class SoilInfo {
   const SoilInfo(this.id, {required this.fertName, required this.irrName});
@@ -55,7 +76,17 @@ class SoilInfo {
   String get key => 'soil_$id';
 }
 
+/// Soil types in both training sets.
 const soils = <SoilInfo>[
+  SoilInfo('sandy', fertName: 'Sandy', irrName: 'Sandy'),
+  SoilInfo('loamy', fertName: 'Loamy', irrName: 'Loamy'),
+  SoilInfo('clayey', fertName: 'Clayey', irrName: 'Clayey'),
+  SoilInfo('black', fertName: 'Black', irrName: 'Black'),
+  SoilInfo('red', fertName: 'Red', irrName: 'Red'),
+];
+
+/// Soil ids from earlier versions, mapped to the closest training label.
+const _legacySoils = <SoilInfo>[
   SoilInfo('sand', fertName: 'Sandy', irrName: 'Sandy'),
   SoilInfo('sandy_loam', fertName: 'Loamy', irrName: 'Loamy'),
   SoilInfo('loam', fertName: 'Loamy', irrName: 'Loamy'),
@@ -64,7 +95,16 @@ const soils = <SoilInfo>[
   SoilInfo('clay', fertName: 'Clay', irrName: 'Clayey'),
 ];
 
-SoilInfo soilById(String id) => soils.firstWhere((s) => s.id == id, orElse: () => soils[2]);
+bool isOfferedSoil(String id) => soils.any((s) => s.id == id);
+
+SoilInfo soilById(String id) => soils.firstWhere(
+  (s) => s.id == id,
+  orElse: () => _legacySoils.firstWhere((s) => s.id == id, orElse: () => soils[1]),
+);
+
+/// Test accuracy reported for the deployed models (documentation §6.2, held-out 20 % split).
+const fertAccuracy = (accuracy: 95.13, f1: 0.9507, cv: 93.69);
+const irrAccuracy = (accuracy: 98.17, f1: 0.9817, cv: 98.36);
 
 // ---------------------------------------------------------------------------
 // Reference ranges (from the models' documentation, FAO / IPNI)
@@ -164,11 +204,20 @@ extension IrrLevelX on IrrLevel {
 }
 
 class IrrInputs {
-  IrrInputs(this.values, {required this.cropKnown, required this.clipped});
+  IrrInputs(this.values, {required this.cropKnown, required this.clipped, required this.liveWeather});
   final List<double> values; // in the model's feature order
   final bool cropKnown;
   final List<String> clipped;
+
+  /// True when rainfall and sunshine came from today's weather (Open-Meteo), false = training fallbacks.
+  final bool liveWeather;
+  double get rainfall => values[3];
+  double get sunHours => values[4];
 }
+
+/// Weather is "today's", so it is only used for readings taken in the last 6 hours.
+bool _weatherFits(Reading r, Weather? w) =>
+    w != null && DateTime.now().difference(r.ts).abs() < const Duration(hours: 6);
 
 class IrrResult {
   IrrResult(this.level, this.probs, this.inputs, this.factors, this.notes);
@@ -182,38 +231,42 @@ class IrrResult {
   double get confidence => probs[level.index];
 }
 
-IrrInputs irrigationInputs(Field f, Reading r, TreeModel m) {
+IrrInputs irrigationInputs(Field f, Reading r, TreeModel m, [Weather? w]) {
   final crop = cropById(f.crop);
   final soil = soilById(f.soil);
   final clipped = <String>[];
+  final live = _weatherFits(r, w);
   // ['Soil_Moisture','Temperature','Humidity','Rainfall','Sunlight_Hours','ET0','Crop_Type','Soil_Type']
   return IrrInputs(
     [
       _clip('moist', r.moisture, irrClip, clipped),
       _clip('temp', r.temp, irrClip, clipped),
       _clip('hum', r.humidity, irrClip, clipped),
-      (m.json['fallbackRainfall'] as num).toDouble(),
-      (m.json['fallbackSunlight'] as num).toDouble(),
+      live ? w!.rainToday.clamp(0, 500).toDouble() : (m.json['fallbackRainfall'] as num).toDouble(),
+      live && w!.sunHours != null
+          ? w.sunHours!.clamp(0, 16).toDouble()
+          : (m.json['fallbackSunlight'] as num).toDouble(),
       (m.json['defaultEt0'] as num).toDouble(),
       m.cropCode(crop.irrName).toDouble(),
       m.soilCode(soil.irrName).toDouble(),
     ],
     cropKnown: crop.irrName != null,
     clipped: clipped,
+    liveWeather: live,
   );
 }
 
-IrrResult analyzeIrrigation(Field f, Reading r) {
+IrrResult analyzeIrrigation(Field f, Reading r, [Weather? w]) {
   final m = Models.irrigation!;
-  final inputs = irrigationInputs(f, r, m);
+  final inputs = irrigationInputs(f, r, m, w);
   final p = m.predictProba(inputs.values);
   final cls = math.min(_argmax(p), 3);
-  final factors = _topFactors(m.contributions(inputs.values, cls), const [
+  final factors = _topFactors(m.contributions(inputs.values, cls), [
     'moist',
     'temp',
     'hum',
-    null, // rainfall: fixed default
-    null, // sunlight: fixed default
+    inputs.liveWeather ? 'rain' : null, // rainfall: a reason only when it is real weather
+    inputs.liveWeather ? 'sun' : null,
     null, // ET0: fixed default
     'crop',
     'soil',
@@ -345,7 +398,7 @@ class Analysis {
 }
 
 /// Needs [Models.load] to have finished.
-Analysis analyze(Field f, Reading r) {
-  final irr = analyzeIrrigation(f, r);
+Analysis analyze(Field f, Reading r, [Weather? w]) {
+  final irr = analyzeIrrigation(f, r, w);
   return Analysis(irr, analyzeFertilizer(f, r, irr));
 }

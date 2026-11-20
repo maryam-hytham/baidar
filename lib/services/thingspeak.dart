@@ -37,23 +37,6 @@ class ThingSpeak {
     return [for (final f in body['feeds'] as List) Map<String, dynamic>.from(f as Map)];
   }
 
-  /// Checks a channel before pairing. Returns the channel name (or null).
-  static Future<String?> check(String channelId, String? readKey) async {
-    final uri = Uri.https('api.thingspeak.com', '/channels/$channelId/feeds.json', {
-      'results': '0',
-      if (readKey != null && readKey.isNotEmpty) 'api_key': readKey,
-    });
-    final http.Response res;
-    try {
-      res = await http.get(uri).timeout(const Duration(seconds: 12));
-    } catch (_) {
-      throw ThingSpeakException('network');
-    }
-    if (res.statusCode != 200 || res.body.trim() == '-1') throw ThingSpeakException('not_found');
-    final body = jsonDecode(res.body);
-    return body is Map && body['channel'] is Map ? (body['channel'] as Map)['name'] as String? : null;
-  }
-
   /// Saves new channel entries for [field] (paired with ThingSpeak [device]). Returns how many were added.
   /// The first sync imports the last 100 entries (so the dashboard has history); later syncs take every
   /// entry since the last saved one.

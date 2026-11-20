@@ -21,7 +21,7 @@ Reading reading({
 }) =>
     Reading(ts: DateTime.now(), ph: 7, ec: 1, n: n, p: p, k: k, moisture: moisture, om: 1.5, temp: temp, humidity: hum);
 
-Field field({String crop = 'wheat', String soil = 'loam'}) => Field(
+Field field({String crop = 'wheat', String soil = 'loamy'}) => Field(
   id: 'f',
   name: 'Test',
   lat: 31.95,
@@ -93,7 +93,7 @@ void main() {
     test('documentation test case TC-F01 returns Urea', () {
       // N=40, P=50, K=30, T=28, H=60, M=40, Sandy, Wheat
       final r = reading(n: 40, p: 50, k: 30, temp: 28, hum: 60, moisture: 40);
-      final res = analyzeFertilizer(field(soil: 'sand'), r, analyzeIrrigation(field(soil: 'sand'), r));
+      final res = analyzeFertilizer(field(soil: 'sandy'), r, analyzeIrrigation(field(soil: 'sandy'), r));
       expect(res.bestKey, 'fm_urea');
     });
     test('home moisture tile uses the model bands', () {
@@ -177,6 +177,50 @@ void main() {
       expect(rows[1].normal, isTrue);
       expect(rows[2].band, Band.high);
       expect(rows[0].spec.meaningKey(rows[0].band), 'mean_f_n_low');
+    });
+  });
+
+  group('crops, soils and weather', () {
+    test('only crops and soils known to both models are offered', () {
+      for (final c in crops) {
+        expect(Models.fertilizer!.crops, contains(c.fertName), reason: c.id);
+        expect(Models.irrigation!.crops, contains(c.irrName), reason: c.id);
+      }
+      for (final s in soils) {
+        expect(Models.fertilizer!.soils, contains(s.fertName), reason: s.id);
+        expect(Models.irrigation!.soils, contains(s.irrName), reason: s.id);
+      }
+    });
+    test('fields saved with an old crop still work and ask to be updated', () {
+      final old = field(crop: 'tomato', soil: 'sand');
+      expect(cropById('tomato').fertName, 'Tomato');
+      expect(alertsFor(old, reading(moisture: 45), null).any((a) => a.titleKey == 'al_old_crop_t'), isTrue);
+    });
+    test('live weather feeds rainfall and sunshine for a fresh reading', () {
+      const w = Weather(tMin: 24, tMax: 36, humidity: 40, rainToday: 3, rain3d: 0, sunHours: 10.5, rain48h: 30);
+      final res = analyzeIrrigation(field(), reading(moisture: 45), w);
+      expect(res.inputs.liveWeather, isTrue);
+      expect(res.inputs.rainfall, 3);
+      expect(res.inputs.sunHours, 10.5);
+      expect(alertsFor(field(), reading(moisture: 45), null, w).any((a) => a.titleKey == 'al_rain_t'), isTrue);
+    });
+    test('old readings use the model defaults, not the current weather', () {
+      const w = Weather(tMin: 24, tMax: 36, humidity: 40, rainToday: 3, rain3d: 0, sunHours: 10.5);
+      final old = Reading(
+        ts: DateTime.now().subtract(const Duration(days: 2)),
+        ph: 7,
+        ec: 1,
+        n: 60,
+        p: 40,
+        k: 45,
+        moisture: 45,
+        om: 1.5,
+        temp: 28,
+        humidity: 60,
+      );
+      final res = analyzeIrrigation(field(), old, w);
+      expect(res.inputs.liveWeather, isFalse);
+      expect(res.inputs.rainfall, 50);
     });
   });
 }

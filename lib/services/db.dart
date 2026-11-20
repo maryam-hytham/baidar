@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../logic/analysis.dart';
 import '../models/models.dart';
 import '../logic/ml.dart';
+import 'weather.dart';
 
 class DeviceTakenException implements Exception {}
 
@@ -83,6 +84,9 @@ class Db {
     return ref.id;
   }
 
+  /// Updates a field's details (name, area, crop, soil, season).
+  static Future<void> updateField(String id, Map<String, dynamic> data) => _fields.doc(id).update(data);
+
   static Future<void> deleteField(Field f) async {
     final readings = await _readings(f.id).get();
     var batch = _fs.batch();
@@ -129,9 +133,10 @@ class Db {
   static Future<void> addReadings(Field f, List<Reading> rs) async {
     if (rs.isEmpty) return;
     await Models.load();
+    final weather = await WeatherService.get(f.lat, f.lng);
     final batch = _fs.batch();
     for (final r in rs) {
-      final a = analyze(f, r);
+      final a = analyze(f, r, weather);
       batch.set(r.id.isEmpty ? _readings(f.id).doc() : _readings(f.id).doc(r.id), r.toMap());
       void log(String type, String key, String model) =>
           batch.set(_history.doc(r.id.isEmpty ? null : '${f.id}_${r.id}_$type'), {

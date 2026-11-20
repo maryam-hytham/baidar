@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'fertilizer_screen.dart';
 import 'irrigation_screen.dart';
+import 'edit_field_screen.dart';
 import 'pair_device_screen.dart';
 
 /// Warnings first, then today's advice, for one field (shown on Home).
@@ -78,6 +79,7 @@ class _AlertCard extends StatelessWidget {
     AlertTarget.irrigation => IrrigationScreen(fieldId: field.id),
     AlertTarget.fertilizer => FertilizerScreen(fieldId: field.id),
     AlertTarget.pair => PairDeviceScreen(fieldId: field.id),
+    AlertTarget.editField => EditFieldScreen(field: field),
     AlertTarget.none => null,
   };
 

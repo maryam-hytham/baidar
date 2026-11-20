@@ -18,7 +18,7 @@ class FertilizerScreen extends StatelessWidget {
     fieldId: fieldId,
     title1: context.tr('fertilizer'),
     builder: (context, f, r, w) {
-      final a = analyze(f, r);
+      final a = analyze(f, r, w);
       final fert = a.fert;
 
       if (fert.locked) {
@@ -125,7 +125,10 @@ class FertilizerScreen extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 4),
-              Text(context.tr('fert_model_line'), style: const TextStyle(color: C.muted, fontSize: 13)),
+              Text(
+                context.tr('fert_model_line', {'a': fertAccuracy.accuracy.toStringAsFixed(1)}),
+                style: const TextStyle(color: C.muted, fontSize: 13),
+              ),
             ],
           ),
         ),

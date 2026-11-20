@@ -218,6 +218,7 @@ class HistoryEntry {
   }
 }
 
+/// Today's weather and the short forecast for a field (Open-Meteo).
 class Weather {
   const Weather({
     required this.tMin,
@@ -225,8 +226,18 @@ class Weather {
     required this.humidity,
     required this.rainToday,
     required this.rain3d,
+    this.sunHours,
+    this.rain48h = 0,
+    this.at,
   });
 
-  final double tMin, tMax, humidity, rainToday, rain3d;
+  /// °C, %, mm. [rain3d] = next 3 days after today; [rain48h] = today + tomorrow.
+  final double tMin, tMax, humidity, rainToday, rain3d, rain48h;
+
+  /// Hours of sunshine today (null if unknown).
+  final double? sunHours;
+
+  /// When this forecast was fetched.
+  final DateTime? at;
   double get tMean => (tMin + tMax) / 2;
 }

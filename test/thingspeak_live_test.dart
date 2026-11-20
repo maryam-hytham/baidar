@@ -35,7 +35,7 @@ void main() {
       lng: 56.7,
       area: 10,
       crop: 'wheat',
-      soil: 'loam',
+      soil: 'loamy',
       seasonStart: DateTime.now(),
       seasonDays: 120,
       deviceId: 'BDR-0001',

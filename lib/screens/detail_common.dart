@@ -296,3 +296,26 @@ class ClippedBanner extends StatelessWidget {
     icon: Icons.sensors_outlined,
   );
 }
+
+/// Today's weather for the field (Open-Meteo), as used by the irrigation model.
+class WeatherCard extends StatelessWidget {
+  const WeatherCard(this.w, {super.key});
+  final Weather w;
+  @override
+  Widget build(BuildContext context) => SectionCard(
+    title: context.tr('weather_today'),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ReadingsGrid([
+          (context.tr('w_temp'), '${f0(w.tMin)}–${f0(w.tMax)} °C'),
+          (context.tr('w_rain'), '${f1(w.rainToday)} mm'),
+          (context.tr('w_sun'), w.sunHours == null ? '—' : '${f1(w.sunHours!)} h'),
+          (context.tr('w_rain48'), '${f1(w.rain48h)} mm'),
+        ]),
+        gap8,
+        Text(context.tr('w_source'), style: const TextStyle(color: C.muted, fontSize: 12)),
+      ],
+    ),
+  );
+}

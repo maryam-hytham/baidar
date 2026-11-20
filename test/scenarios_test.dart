@@ -15,15 +15,15 @@ void main() {
   Models.set(_load('fertilizer_model.json'), _load('irrigation_model.json'));
 
   final scenarios = <(String, String, String, Reading)>[
-    ('Urgent watering', 'wheat', 'loam', _r(60, 40, 45, 15, 30, 40)),
-    ('Medium watering', 'wheat', 'loam', _r(60, 40, 45, 30, 28, 55)),
-    ('Light watering', 'wheat', 'loam', _r(60, 40, 45, 50, 27, 55)),
-    ('No watering', 'wheat', 'loam', _r(60, 40, 45, 70, 25, 60)),
-    ('Doc TC-F01 (Sandy, Wheat)', 'wheat', 'sand', _r(40, 50, 30, 40, 28, 60)),
-    ('Doc TC-F08 (N=5, P=100, K=100)', 'wheat', 'sand', _r(5, 100, 100, 40, 28, 60)),
-    ('Low nitrogen', 'maize', 'loam', _r(10, 80, 100, 35, 25, 55)),
-    ('Low potassium', 'tomato', 'clay', _r(70, 45, 10, 45, 26, 60)),
-    ('Hot and dry air', 'barley', 'sandy_loam', _r(60, 40, 45, 45, 40, 20)),
+    ('Urgent watering', 'wheat', 'loamy', _r(60, 40, 45, 15, 30, 40)),
+    ('Medium watering', 'wheat', 'loamy', _r(60, 40, 45, 30, 28, 55)),
+    ('Light watering', 'wheat', 'loamy', _r(60, 40, 45, 50, 27, 55)),
+    ('No watering', 'wheat', 'loamy', _r(60, 40, 45, 70, 25, 60)),
+    ('Doc TC-F01 (Sandy, Wheat)', 'wheat', 'sandy', _r(40, 50, 30, 40, 28, 60)),
+    ('Doc TC-F08 (N=5, P=100, K=100)', 'wheat', 'sandy', _r(5, 100, 100, 40, 28, 60)),
+    ('Low nitrogen', 'maize', 'loamy', _r(10, 80, 100, 35, 25, 55)),
+    ('Low potassium', 'cotton', 'clayey', _r(70, 45, 10, 45, 26, 60)),
+    ('Hot and dry air', 'barley', 'sandy', _r(60, 40, 45, 45, 40, 20)),
   ];
 
   test('model results for example readings', () {

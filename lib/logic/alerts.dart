@@ -4,7 +4,7 @@ import 'analysis.dart';
 import 'reference.dart';
 
 /// Where tapping an alert takes the user.
-enum AlertTarget { irrigation, fertilizer, pair, none }
+enum AlertTarget { irrigation, fertilizer, pair, editField, none }
 
 /// One alert for one field. [warning] alerts need action; the rest are today's advice.
 class AppAlert {
@@ -24,9 +24,12 @@ class AppAlert {
 
 /// Alerts for a field from its latest reading and device. Needs the models loaded.
 /// Args with a DateTime value ('ts') are formatted by the UI.
-List<AppAlert> alertsFor(Field f, Reading? r, Device? d) {
+List<AppAlert> alertsFor(Field f, Reading? r, Device? d, [Weather? w]) {
   final out = <AppAlert>[];
 
+  if (!isOfferedCrop(f.crop) || !isOfferedSoil(f.soil)) {
+    out.add(const AppAlert(Tone.warn, 'al_old_crop_t', 'al_old_crop_b', target: AlertTarget.editField));
+  }
   if (f.deviceId == null) {
     out.add(const AppAlert(Tone.warn, 'al_no_device_t', 'al_no_device_b', target: AlertTarget.pair));
   } else if (d != null && !d.online && (r == null || !r.manual)) {
@@ -37,7 +40,7 @@ List<AppAlert> alertsFor(Field f, Reading? r, Device? d) {
     return out;
   }
 
-  final a = analyze(f, r);
+  final a = analyze(f, r, w);
 
   // Watering
   final irr = a.irr;
@@ -119,6 +122,11 @@ List<AppAlert> alertsFor(Field f, Reading? r, Device? d) {
         ),
       );
     }
+  }
+
+  // Rain forecast (documentation §2.3.2: > 25 mm → skip irrigation for 24–48 h)
+  if (w != null && w.rain48h > 25) {
+    out.add(AppAlert(Tone.ok, 'al_rain_t', 'al_rain_b', args: {'v': f0(w.rain48h)}, target: AlertTarget.irrigation));
   }
 
   // Weather (documentation §2.3)

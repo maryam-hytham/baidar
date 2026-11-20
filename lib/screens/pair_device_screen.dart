@@ -134,7 +134,10 @@ class _PairDeviceScreenState extends State<PairDeviceScreen> {
           stream: _fieldsStream,
           builder: (context, snap) {
             final fields = snap.data ?? const <Field>[];
-            _fields = fields;
+            if (_fields.length != fields.length) {
+              // Show the coverage note for the chosen field once the fields have loaded.
+              WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? setState(() => _fields = fields) : null);
+            }
             if (snap.hasData && fields.isEmpty) {
               return Column(
                 children: [

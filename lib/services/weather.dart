@@ -4,8 +4,8 @@ import 'package:http/http.dart' as http;
 
 import '../models/models.dart';
 
-/// Free, key-less forecast from Open-Meteo. Returns null when offline;
-/// callers then fall back to the field station's own air temperature/humidity.
+/// Free, key-less forecast from Open-Meteo (https://open-meteo.com). Cached for an hour per place.
+/// Returns null when offline; the irrigation model then uses its training fallbacks.
 class WeatherService {
   WeatherService._();
 
@@ -19,7 +19,7 @@ class WeatherService {
       final uri = Uri.https('api.open-meteo.com', '/v1/forecast', {
         'latitude': lat.toStringAsFixed(3),
         'longitude': lng.toStringAsFixed(3),
-        'daily': 'temperature_2m_max,temperature_2m_min,precipitation_sum',
+        'daily': 'temperature_2m_max,temperature_2m_min,precipitation_sum,sunshine_duration',
         'current': 'relative_humidity_2m',
         'forecast_days': '4',
         'timezone': 'auto',
@@ -36,6 +36,10 @@ class WeatherService {
         humidity: ((j['current'] as Map?)?['relative_humidity_2m'] as num?)?.toDouble() ?? 50,
         rainToday: rain.first,
         rain3d: rain.skip(1).take(3).fold(0.0, (a, b) => a + b),
+        rain48h: rain.take(2).fold(0.0, (a, b) => a + b),
+        // sunshine_duration is in seconds
+        sunHours: daily['sunshine_duration'] is List ? nums('sunshine_duration').first / 3600 : null,
+        at: DateTime.now(),
       );
       _cache[key] = (DateTime.now(), w);
       return w;

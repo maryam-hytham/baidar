@@ -9,6 +9,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'add_field_screen.dart';
+import 'edit_field_screen.dart';
 import 'pair_device_screen.dart';
 import 'shell.dart';
 
@@ -104,10 +105,12 @@ class _FieldsScreenState extends State<FieldsScreen> {
                           onSelected: (v) => switch (v) {
                             'open' => showFieldOnHome(context, f.id),
                             'pair' => _push(PairDeviceScreen(fieldId: f.id)),
+                            'edit' => _push(EditFieldScreen(field: f)),
                             _ => _delete(f),
                           },
                           itemBuilder: (_) => [
                             PopupMenuItem(value: 'open', child: Text(context.tr('open'))),
+                            PopupMenuItem(value: 'edit', child: Text(context.tr('edit_field'))),
                             PopupMenuItem(value: 'pair', child: Text(context.tr('pair_a_device'))),
                             PopupMenuItem(value: 'delete', child: Text(context.tr('delete'))),
                           ],

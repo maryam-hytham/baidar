@@ -17,7 +17,7 @@ class IrrigationScreen extends StatelessWidget {
     fieldId: fieldId,
     title1: context.tr('irrigation'),
     builder: (context, f, r, w) {
-      final irr = analyzeIrrigation(f, r);
+      final irr = analyzeIrrigation(f, r, w);
       final crop = context.tr(cropById(f.crop).key);
       final conf = confKey(irr.confidence);
       return [
@@ -77,6 +77,9 @@ class IrrigationScreen extends StatelessWidget {
           ),
         ),
 
+        // ---------- Weather (Open-Meteo) ----------
+        if (w != null) WeatherCard(w),
+
         // ---------- What was used ----------
         SectionCard(
           title: context.tr('how_worked'),
@@ -84,7 +87,12 @@ class IrrigationScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                context.tr('irr_model_line', {'r': f0(irr.inputs.values[3]), 's': f0(irr.inputs.values[4])}),
+                context.tr('irr_model_line', {
+                  'a': irrAccuracy.accuracy.toStringAsFixed(1),
+                  'r': f1(irr.inputs.rainfall),
+                  's': f1(irr.inputs.sunHours),
+                  'src': context.tr(irr.inputs.liveWeather ? 'src_weather' : 'src_default'),
+                }),
                 style: const TextStyle(color: C.muted),
               ),
               if (!irr.inputs.cropKnown) ...[

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
+import '../logic/analysis.dart';
 import '../services/db.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -126,6 +127,27 @@ class _MenuScreenState extends State<MenuScreen> {
           ),
           _heading('about'),
           AppCard(child: Text(context.tr('about_text'))),
+          _heading('about_models'),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (key, acc) in [('fertilizer_model', fertAccuracy), ('irrigation_model', irrAccuracy)]) ...[
+                  Text(context.tr(key), style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 2),
+                  Text(
+                    context.tr('model_acc', {
+                      'a': acc.accuracy.toStringAsFixed(1),
+                      'f': acc.f1.toStringAsFixed(3),
+                      'cv': acc.cv.toStringAsFixed(1),
+                    }),
+                  ),
+                  gap12,
+                ],
+                Text(context.tr('model_limits'), style: const TextStyle(color: C.muted, fontSize: 13)),
+              ],
+            ),
+          ),
           _heading('help'),
           AppCard(
             padding: EdgeInsets.zero,
