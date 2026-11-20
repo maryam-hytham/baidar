@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "272580897696",
+    "project_id": "baidar-d1ac3",
+    "storage_bucket": "baidar-d1ac3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:272580897696:android:866f38791fa09016b612c5",
+        "android_client_info": {
+          "package_name": "com.baidar.baidar"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAuyrjF16XbkiaglzQpwl1mcEkva8toR1Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,0 +1,224 @@
+import 'package:cloud_firestore/cloud_firestore.dart' hide Field;
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../logic/analysis.dart';
+import '../models/models.dart';
+import '../logic/ml.dart';
+
+class DeviceTakenException implements Exception {}
+
+/// The device ID is not in the `stations` registry.
+class DeviceUnknownException implements Exception {}
+
+/// Firestore layout:
+///   users/{uid}                                   profile + notification prefs
+///   users/{uid}/fields/{fieldId}                  fields
+///   users/{uid}/fields/{fieldId}/readings/{id}    sensor / manual readings
+///   users/{uid}/history/{id}                      results log
+///   devices/{deviceId}                            global, ownerId = uid (one owner per device)
+///   stations/{deviceId}                           admin-only registry: device ID -> data source (ThingSpeak channel)
+///   feedback/{id}                                 user feedback
+class Db {
+  Db._();
+
+  static final _fs = FirebaseFirestore.instance;
+  static String get uid => FirebaseAuth.instance.currentUser!.uid;
+
+  static DocumentReference<Map<String, dynamic>> get userDoc => _fs.collection('users').doc(uid);
+  static CollectionReference<Map<String, dynamic>> get _fields => userDoc.collection('fields');
+  static CollectionReference<Map<String, dynamic>> get _history => userDoc.collection('history');
+  static CollectionReference<Map<String, dynamic>> get _devices => _fs.collection('devices');
+  static CollectionReference<Map<String, dynamic>> _readings(String fieldId) =>
+      _fields.doc(fieldId).collection('readings');
+
+  // ---------- Profile ----------
+  static Future<void> createProfile(String name, String email) => userDoc.set({
+    'name': name,
+    'email': email,
+    'urgentAlerts': true,
+    'dailyRecs': true,
+    'createdAt': FieldValue.serverTimestamp(),
+  }, SetOptions(merge: true));
+
+  static Stream<Map<String, dynamic>> profile() => userDoc.snapshots().map((d) => d.data() ?? const {});
+
+  static Future<void> updateProfile(Map<String, dynamic> data) => userDoc.set(data, SetOptions(merge: true));
+
+  static Future<void> sendFeedback(String text, String locale) =>
+      _fs.collection('feedback').add({'uid': uid, 'text': text, 'locale': locale, 'ts': FieldValue.serverTimestamp()});
+
+  // ---------- Fields ----------
+  static Stream<List<Field>> fields() =>
+      _fields.orderBy('createdAt').snapshots().map((s) => s.docs.map(Field.fromDoc).toList());
+
+  static Stream<Field?> field(String id) => _fields.doc(id).snapshots().map((d) => d.exists ? Field.fromDoc(d) : null);
+
+  static Future<Field?> getField(String id) async {
+    final d = await _fields.doc(id).get();
+    return d.exists ? Field.fromDoc(d) : null;
+  }
+
+  static Future<String> addField({
+    required String name,
+    required double lat,
+    required double lng,
+    required double area,
+    required String crop,
+    required String soil,
+    required DateTime seasonStart,
+    required int seasonDays,
+  }) async {
+    final ref = await _fields.add({
+      'name': name,
+      'lat': lat,
+      'lng': lng,
+      'area': area,
+      'crop': crop,
+      'soil': soil,
+      'seasonStart': Timestamp.fromDate(seasonStart),
+      'seasonDays': seasonDays,
+      'deviceId': null,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return ref.id;
+  }
+
+  static Future<void> deleteField(Field f) async {
+    final readings = await _readings(f.id).get();
+    var batch = _fs.batch();
+    var n = 0;
+    for (final d in readings.docs) {
+      batch.delete(d.reference);
+      if (++n % 400 == 0) {
+        await batch.commit();
+        batch = _fs.batch();
+      }
+    }
+    if (f.deviceId != null) batch.delete(_devices.doc(f.deviceId));
+    batch.delete(_fields.doc(f.id));
+    await batch.commit();
+  }
+
+  // ---------- Readings ----------
+  static Stream<Reading?> latestReading(String fieldId) =>
+      _readings(fieldId)
+          .orderBy('ts', descending: true)
+          .limit(1)
+          .snapshots()
+          .map((s) => s.docs.isEmpty ? null : Reading.fromDoc(s.docs.first));
+
+  /// Readings since [since], oldest first (for the dashboard charts).
+  static Stream<List<Reading>> readingsSince(String fieldId, DateTime since) =>
+      _readings(fieldId)
+          .where('ts', isGreaterThanOrEqualTo: Timestamp.fromDate(since))
+          .orderBy('ts')
+          .limitToLast(720)
+          .snapshots()
+          .map((s) => s.docs.map(Reading.fromDoc).toList());
+
+  static Future<DateTime?> latestReadingTime(String fieldId) async {
+    final s = await _readings(fieldId).orderBy('ts', descending: true).limit(1).get();
+    return s.docs.isEmpty ? null : Reading.fromDoc(s.docs.first).ts;
+  }
+
+  /// Saves a reading, refreshes the device heartbeat and logs the results to History.
+  static Future<void> addReading(Field f, Reading r) => addReadings(f, [r]);
+
+  /// Saves readings (a reading with an id, e.g. a ThingSpeak entry, is written to that id so it is
+  /// never stored twice) and logs the Fertilizer and Irrigation results to History.
+  static Future<void> addReadings(Field f, List<Reading> rs) async {
+    if (rs.isEmpty) return;
+    await Models.load();
+    final batch = _fs.batch();
+    for (final r in rs) {
+      final a = analyze(f, r);
+      batch.set(r.id.isEmpty ? _readings(f.id).doc() : _readings(f.id).doc(r.id), r.toMap());
+      void log(String type, String key, String model) =>
+          batch.set(_history.doc(r.id.isEmpty ? null : '${f.id}_${r.id}_$type'), {
+            'fieldId': f.id,
+            'fieldName': f.name,
+            'type': type,
+            'resultKey': key,
+            'model': model,
+            'ts': Timestamp.fromDate(r.ts),
+          });
+      log('fertilizer', a.fert.locked ? 'locked' : a.fert.bestKey!, fertModelVersion);
+      log('irrigation', a.irr.level.key, irrModelVersion);
+    }
+    final newest = rs.map((r) => r.ts).reduce((a, b) => a.isAfter(b) ? a : b);
+    if (!rs.first.manual && f.deviceId != null) {
+      batch.update(_devices.doc(f.deviceId), {'lastSeen': Timestamp.fromDate(newest)});
+    }
+    await batch.commit();
+  }
+
+  static Future<void> sendTestReading(String fieldId) async {
+    final f = await getField(fieldId);
+    if (f != null) await addReading(f, Reading.demo());
+  }
+
+  // ---------- Devices ----------
+  static Stream<List<Device>> devices() => _devices
+      .where('ownerId', isEqualTo: uid)
+      .snapshots()
+      .map((s) => s.docs.map(Device.fromDoc).toList()..sort((a, b) => a.name.compareTo(b.name)));
+
+  static Future<Device?> getDevice(String id) async {
+    final d = await _devices.doc(id).get();
+    return d.exists ? Device.fromDoc(d) : null;
+  }
+
+  /// Pairs [deviceId] with [fieldId]. The device must be listed in `stations/{deviceId}` (added by the
+  /// admin when the device is built). Its data source is copied onto the device, so the farmer never
+  /// sees it. Returns true if the device has a live data source.
+  /// Throws [DeviceUnknownException] or [DeviceTakenException].
+  static Future<bool> pairDevice({required String deviceId, required String name, required String fieldId}) async {
+    final station = await _fs.collection('stations').doc(deviceId).get();
+    if (!station.exists) throw DeviceUnknownException();
+    final channelId = station.data()?['channelId']?.toString();
+    final readKey = station.data()?['readKey']?.toString();
+    final ref = _devices.doc(deviceId);
+    DocumentSnapshot<Map<String, dynamic>> snap;
+    try {
+      snap = await ref.get();
+    } on FirebaseException catch (e) {
+      if (e.code == 'permission-denied') throw DeviceTakenException();
+      rethrow;
+    }
+    if (snap.exists && snap.data()?['ownerId'] != uid) throw DeviceTakenException();
+
+    final fieldSnap = await _fields.doc(fieldId).get();
+    final oldDevice = fieldSnap.data()?['deviceId'] as String?;
+    final prevField = snap.data()?['fieldId'] as String?;
+
+    final batch = _fs.batch();
+    if (oldDevice != null && oldDevice != deviceId) batch.delete(_devices.doc(oldDevice));
+    if (prevField != null && prevField != fieldId) batch.update(_fields.doc(prevField), {'deviceId': null});
+    batch.set(ref, {
+      'ownerId': uid,
+      'name': name,
+      'fieldId': fieldId,
+      'pairedAt': FieldValue.serverTimestamp(),
+      'channelId': channelId,
+      'readKey': readKey,
+    }, SetOptions(merge: true));
+    batch.update(_fields.doc(fieldId), {'deviceId': deviceId});
+    await batch.commit();
+    return channelId != null && channelId.isNotEmpty;
+  }
+
+  /// Removes the device from this account so it can be paired again.
+  static Future<void> unpairDevice(Device d) async {
+    final batch = _fs.batch();
+    if (d.fieldId != null) batch.update(_fields.doc(d.fieldId), {'deviceId': null});
+    batch.delete(_devices.doc(d.id));
+    await batch.commit();
+  }
+
+  // ---------- History ----------
+  static Stream<List<HistoryEntry>> history() => _history
+      .orderBy('ts', descending: true)
+      .limit(300)
+      .snapshots()
+      .map((s) => s.docs.map(HistoryEntry.fromDoc).toList());
+}
