@@ -52,3 +52,6 @@ app.*.map.json
 firebase-debug.log
 firestore-debug.log
 
+
+# Firebase Hosting cache
+.firebase/
