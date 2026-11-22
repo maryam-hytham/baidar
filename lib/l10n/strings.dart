@@ -56,7 +56,7 @@ const Map<String, (String, String)> _strings = {
   'reset_sent': ('Check your inbox for the reset link.', 'تحقق من بريدك، أرسلنا لك رابط إعادة التعيين.'),
   'welcome': ('Welcome', 'أهلاً بك'),
   'create_account': ('Let’s create an account', 'لنُنشئ حساباً'),
-  'pw_rule': ('Must contain a number and at least 6 characters', 'يجب أن تحتوي على رقم و6 أحرف على الأقل'),
+  'pw_rule': ('At least 8 characters, with letters and a number', '8 أحرف على الأقل، فيها حروف ورقم'),
   'have_account': ('Already have an account?', 'لديك حساب بالفعل؟'),
 
   // ---------- Onboarding ----------
@@ -71,8 +71,14 @@ const Map<String, (String, String)> _strings = {
     'Suggests the crop that suits your soil, and tells you if the crop you chose will grow.',
     'تقترح المحصول المناسب لتربتك، وتخبرك إن كان المحصول الذي اخترته سينمو.',
   ),
-  'ob_fert': ('Recommends a fertilizer once the soil has enough water.', 'توصي بسماد عندما يكون في التربة ماء كافٍ.'),
-  'ob_irr': ('Tells you how urgent watering is and when to do it.', 'تخبرك مدى استعجال الري ومتى تفعله.'),
+  'ob_fert': (
+    'Picks the fertilizer your soil needs, and explains why.',
+    'يختار السماد الذي تحتاجه تربتك، ويشرح السبب.',
+  ),
+  'ob_irr': (
+    'Tells you when to water and how much, from your soil moisture and today’s weather.',
+    'يخبرك متى تروي وكم، من رطوبة تربتك وطقس اليوم.',
+  ),
   'get_started': ('Get started', 'ابدأ'),
 
   // ---------- Navigation ----------
@@ -113,8 +119,8 @@ const Map<String, (String, String)> _strings = {
   'no_data': ('No data yet', 'لا توجد بيانات بعد'),
   'waiting_title': ('Waiting for the first reading', 'بانتظار أول قراءة'),
   'waiting_sub': (
-    'Your field station is paired. Results will show here as soon as it sends a reading.',
-    'تم ربط محطة الحقل. ستظهر النتائج هنا فور إرسالها أول قراءة.',
+    'Your device is paired. Readings appear here as soon as it sends them.',
+    'جهازك مربوط. ستظهر القراءات هنا فور إرسالها.',
   ),
   'no_fields_title': ('Add your first field', 'أضف حقلك الأول'),
   'no_fields_sub': (
@@ -343,8 +349,8 @@ const Map<String, (String, String)> _strings = {
   'daily_recs': ('Daily recommendations', 'توصيات يومية'),
   'about': ('About', 'عن التطبيق'),
   'about_text': (
-    'Baidar reads your field station’s soil sensors and turns them into simple advice on fertilizer and irrigation, using two trained models and today’s weather. Soil health and crop advice are coming. Version 1.1.0.',
-    'يقرأ بيدر حساسات التربة في محطة حقلك ويحوّلها إلى نصائح بسيطة عن التسميد والري، باستخدام نموذجين مدربين وطقس اليوم. نصائح صحة التربة والمحاصيل قريباً. الإصدار 1.1.0.',
+    'Baidar reads your field station’s soil sensors and turns them into simple advice on fertilizer and irrigation, using two trained models and today’s weather. Soil health and crop advice are coming. Version 1.2.0.',
+    'يقرأ بيدر حساسات التربة في محطة حقلك ويحوّلها إلى نصائح بسيطة عن التسميد والري، باستخدام نموذجين مدربين وطقس اليوم. نصائح صحة التربة والمحاصيل قريباً. الإصدار 1.2.0.',
   ),
   'help': ('Help', 'المساعدة'),
   'faq_pair_q': ('How do I pair a device?', 'كيف أربط جهازاً؟'),
@@ -758,7 +764,7 @@ const Map<String, (String, String)> _strings = {
   'nav_alerts': ('Alerts', 'التنبيهات'),
   'warnings': ('Warnings', 'تحذيرات'),
   'today_advice': ('Today’s advice', 'نصائح اليوم'),
-  'no_warnings': ('No warnings for this field right now.', 'لا توجد تحذيرات لهذا الحقل الآن.'),
+  'no_warnings': ('Nothing needs your attention right now.', 'لا شيء يحتاج انتباهك الآن.'),
   'al_no_device_t': ('No device on this field', 'لا يوجد جهاز في هذا الحقل'),
   'al_no_device_b': ('Pair a device to get readings and advice.', 'اربط جهازاً لتحصل على القراءات والنصائح.'),
   'al_offline_t': ('Device not sending readings', 'الجهاز لا يرسل قراءات'),
@@ -884,6 +890,47 @@ const Map<String, (String, String)> _strings = {
   'model_limits': (
     'Measured on a held-out 20% of the training data (public datasets from India, balanced with SMOTE). The models have not yet been tested on farms in Oman, so treat the advice as guidance and check with an agronomist.',
     'قيست الدقة على 20% من بيانات التدريب لم يرها النموذج (بيانات عامة من الهند، موازنة بـ SMOTE). لم تُختبر النماذج بعد في مزارع عُمان، فاعتبر النصائح إرشادية وراجع مهندساً زراعياً.',
+  ),
+  'welcome_word': ('Welcome', 'أهلاً بك'),
+  'today_watering': ('Watering today', 'الري اليوم'),
+  'moisture_word': ('moisture', 'رطوبة'),
+  'see_why': ('See why', 'لماذا؟'),
+  'fert_paused_short': ('Paused', 'متوقف'),
+  'water_first': ('Water first, then fertilize', 'اروِ أولاً ثم سمّد'),
+  'from_station': ('From your field station', 'من محطة حقلك'),
+  'needs_attention': ('Needs attention', 'يحتاج انتباهك'),
+  'latest_readings': ('Latest readings', 'آخر القراءات'),
+  'show_ranges': ('Show normal ranges', 'عرض المدى الطبيعي'),
+  'hide_ranges': ('Hide normal ranges', 'إخفاء المدى الطبيعي'),
+  'short_n': ('Nitrogen', 'نيتروجين'),
+  'short_p': ('Phosphorus', 'فوسفور'),
+  'short_k': ('Potassium', 'بوتاسيوم'),
+  'short_moist': ('Soil moisture', 'رطوبة التربة'),
+  'short_temp': ('Air temp', 'الحرارة'),
+  'short_hum': ('Air humidity', 'رطوبة الجو'),
+  'ob_alerts_t': ('Alerts', 'التنبيهات'),
+  'ob_alerts': (
+    'Warns you when watering is urgent, a nutrient is low or the device stops sending.',
+    'ينبهك عندما يكون الري عاجلاً أو مغذٍّ منخفضاً أو يتوقف الجهاز عن الإرسال.',
+  ),
+  'ob_dash_t': ('Dashboard', 'لوحة المتابعة'),
+  'ob_dash': (
+    'Charts of your soil and weather over the last day, week or month.',
+    'رسوم لتربتك وطقسك خلال آخر يوم أو أسبوع أو شهر.',
+  ),
+  'privacy': ('Privacy and security', 'الخصوصية والأمان'),
+  'privacy_text': (
+    'Your fields and readings are stored in your own account and nobody else can see them. Data is sent over encrypted connections. You can delete your account and all its data at any time.',
+    'حقولك وقراءاتك محفوظة في حسابك فقط ولا يراها أحد غيرك. تُرسل البيانات عبر اتصال مشفّر. يمكنك حذف حسابك وكل بياناته في أي وقت.',
+  ),
+  'delete_account': ('Delete my account', 'حذف حسابي'),
+  'delete_account_q': (
+    'Delete your account, fields, readings and history? This cannot be undone.',
+    'حذف حسابك وحقولك وقراءاتك وسجلّك؟ لا يمكن التراجع عن ذلك.',
+  ),
+  'err_recent_login': (
+    'For your security, log out and log in again, then delete the account.',
+    'لحمايتك، سجّل الخروج ثم الدخول مجدداً، ثم احذف الحساب.',
   ),
   // ---------- Setup ----------
   'setup_title': ('Firebase is not set up yet', 'لم يتم إعداد Firebase بعد'),

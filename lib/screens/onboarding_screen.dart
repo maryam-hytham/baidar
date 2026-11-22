@@ -13,10 +13,10 @@ class OnboardingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.read<AppState>();
     final items = [
-      (Icons.layers_outlined, 'soil_health', 'ob_soil', C.soilBg, C.soilFg),
-      (Icons.eco_outlined, 'crop_rec', 'ob_crop', C.cropBg, C.cropFg),
-      (Icons.shopping_bag_outlined, 'fertilizer', 'ob_fert', C.fertBg, C.fertFg),
       (Icons.water_drop_outlined, 'irrigation', 'ob_irr', C.irrBg, C.irrFg),
+      (Icons.spa_outlined, 'fertilizer', 'ob_fert', C.fertBg, C.fertFg),
+      (Icons.notifications_active_outlined, 'ob_alerts_t', 'ob_alerts', C.soilBg, C.soilFg),
+      (Icons.insights_outlined, 'ob_dash_t', 'ob_dash', C.cropBg, C.cropFg),
     ];
     return Scaffold(
       body: SafeArea(

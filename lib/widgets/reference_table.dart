@@ -97,3 +97,115 @@ class ReferenceTable extends StatelessWidget {
     );
   }
 }
+
+/// Compact "Latest readings" card for Home: one coloured tile per reading, what the out-of-range
+/// ones mean, and the full normal-range table on request.
+class ReadingsOverview extends StatefulWidget {
+  const ReadingsOverview({super.key, required this.rows, required this.time});
+  final List<RefRow> rows;
+  final DateTime time;
+  @override
+  State<ReadingsOverview> createState() => _ReadingsOverviewState();
+}
+
+class _ReadingsOverviewState extends State<ReadingsOverview> {
+  bool _table = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final off = widget.rows.where((r) => !r.normal).toList();
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  context.tr('latest_readings'),
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                ),
+              ),
+              Text(timeAgo(context, widget.time), style: const TextStyle(color: C.muted, fontSize: 12)),
+            ],
+          ),
+          gap12,
+          LayoutBuilder(
+            builder: (context, c) {
+              final w = (c.maxWidth - 16) / 3;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final r in widget.rows)
+                    SizedBox(
+                      width: w,
+                      child: _ReadingTile(row: r),
+                    ),
+                ],
+              );
+            },
+          ),
+          if (off.isNotEmpty) ...[
+            gap12,
+            for (final r in off)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '${context.tr(r.spec.labelKey)}: ',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      TextSpan(text: context.tr(r.spec.meaningKey(r.band))),
+                    ],
+                  ),
+                  style: const TextStyle(fontSize: 13, height: 1.35),
+                ),
+              ),
+          ],
+          TextButton.icon(
+            onPressed: () => setState(() => _table = !_table),
+            icon: Icon(_table ? Icons.expand_less : Icons.expand_more),
+            label: Text(context.tr(_table ? 'hide_ranges' : 'show_ranges')),
+          ),
+          if (_table) ReferenceTable(widget.rows, showMeanings: false),
+        ],
+      ),
+    );
+  }
+}
+
+class _ReadingTile extends StatelessWidget {
+  const _ReadingTile({required this.row});
+  final RefRow row;
+  @override
+  Widget build(BuildContext context) {
+    final tone = row.normal ? Tone.good : (row.band == Band.low ? Tone.bad : Tone.warn);
+    final v = row.value;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.tr('short_${row.spec.feature}'),
+            style: const TextStyle(fontSize: 12, color: C.muted),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          Text(
+            '${v >= 20 || v % 1 == 0 ? v.round() : v.toStringAsFixed(1)}${row.spec.subUnit == null ? row.spec.unit.trim() : ''}',
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: tone.fg),
+          ),
+          Text(
+            context.tr('cond_${row.band.name}'),
+            style: TextStyle(fontSize: 11, color: tone.fg, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
+}

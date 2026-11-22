@@ -129,17 +129,19 @@ class AppCard extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(10);
+    final radius = BorderRadius.circular(18);
     return Material(
       color: color ?? C.card,
+      elevation: color == null && !dashed ? 1.5 : 0,
+      shadowColor: const Color(0x22475835),
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: color == null || dashed ? BorderSide(color: dashed ? const Color(0xFFBDBDB5) : C.line) : BorderSide.none,
+        side: dashed ? const BorderSide(color: Color(0xFFCFC8AE)) : BorderSide.none,
       ),
       child: InkWell(
         borderRadius: radius,
         onTap: onTap,
-        child: Padding(padding: padding ?? const EdgeInsets.all(14), child: child),
+        child: Padding(padding: padding ?? const EdgeInsets.all(16), child: child),
       ),
     );
   }
@@ -151,8 +153,8 @@ class StatusChip extends StatelessWidget {
   final Tone tone;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(6)),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(20)),
     child: Text(
       label,
       style: TextStyle(color: tone.fg, fontWeight: FontWeight.w700, fontSize: 12),
@@ -172,7 +174,7 @@ class Bar extends StatelessWidget {
       value: value.clamp(0, 1),
       minHeight: height,
       color: color,
-      backgroundColor: const Color(0xFFE6E6E1),
+      backgroundColor: const Color(0xFFEDE8D4),
     ),
   );
 }

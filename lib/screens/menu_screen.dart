@@ -8,6 +8,7 @@ import '../services/db.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'fields_screen.dart' show confirm;
 
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
@@ -27,6 +28,35 @@ class _MenuScreenState extends State<MenuScreen> {
       ..setTab(0);
     await FirebaseAuth.instance.signOut();
     nav.popUntil((r) => r.isFirst);
+  }
+
+  Future<void> _deleteAccount() async {
+    if (!await confirm(context, context.tr('delete_account_q'), context.tr('delete'))) return;
+    if (!mounted) return;
+    final nav = Navigator.of(context);
+    final app = context.read<AppState>();
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      // Check first that Firebase still lets us delete the sign-in (needs a recent login),
+      // so data is not wiped while the account stays.
+      await user.getIdToken(true);
+      if (DateTime.now().difference(user.metadata.lastSignInTime ?? DateTime(2000)) > const Duration(minutes: 5)) {
+        throw FirebaseAuthException(code: 'requires-recent-login');
+      }
+      await Db.deleteAllMyData();
+      await user.delete();
+      app
+        ..selectField(null)
+        ..setTab(0);
+      nav.popUntil((r) => r.isFirst);
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        toast(context, context.tr(e.code == 'requires-recent-login' ? 'err_recent_login' : 'err_generic'));
+      }
+    } catch (_) {
+      if (mounted) toast(context, context.tr('err_generic'));
+    }
   }
 
   Future<void> _send() async {
@@ -73,7 +103,6 @@ class _MenuScreenState extends State<MenuScreen> {
             stream: _profile,
             builder: (context, snap) {
               final name = snap.data?['name'] as String? ?? user?.displayName ?? '';
-              final notif = snap.data ?? const {};
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -103,24 +132,6 @@ class _MenuScreenState extends State<MenuScreen> {
                     icon: const Icon(Icons.logout),
                     label: Text(context.tr('log_out')),
                   ),
-                  _heading('notifications'),
-                  AppCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Column(
-                      children: [
-                        SwitchListTile(
-                          title: Text(context.tr('urgent_alerts')),
-                          value: notif['urgentAlerts'] as bool? ?? true,
-                          onChanged: (v) => Db.updateProfile({'urgentAlerts': v}),
-                        ),
-                        SwitchListTile(
-                          title: Text(context.tr('daily_recs')),
-                          value: notif['dailyRecs'] as bool? ?? true,
-                          onChanged: (v) => Db.updateProfile({'dailyRecs': v}),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               );
             },
@@ -145,6 +156,25 @@ class _MenuScreenState extends State<MenuScreen> {
                   gap12,
                 ],
                 Text(context.tr('model_limits'), style: const TextStyle(color: C.muted, fontSize: 13)),
+              ],
+            ),
+          ),
+          _heading('privacy'),
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(context.tr('privacy_text')),
+                gap12,
+                OutlinedButton.icon(
+                  onPressed: _deleteAccount,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Tone.bad.fg,
+                    side: BorderSide(color: Tone.bad.fg),
+                  ),
+                  icon: const Icon(Icons.delete_forever_outlined),
+                  label: Text(context.tr('delete_account')),
+                ),
               ],
             ),
           ),

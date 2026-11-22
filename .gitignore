@@ -55,3 +55,8 @@ firestore-debug.log
 
 # Firebase Hosting cache
 .firebase/
+
+# rules tests
+tool/rules-test/node_modules/
+firebase-debug.log
+firestore-debug.log

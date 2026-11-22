@@ -13,13 +13,12 @@ import '../widgets/common.dart';
 import '../widgets/reference_table.dart';
 import 'add_field_screen.dart';
 import 'alerts_screen.dart';
-import 'crop_screen.dart';
 import 'fertilizer_screen.dart';
 import 'irrigation_screen.dart';
 import 'pair_device_screen.dart';
 import 'shell.dart';
-import 'soil_health_screen.dart';
 
+/// Home: what the farmer should do today on the selected field.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
   @override
@@ -37,8 +36,6 @@ class _HomeScreenState extends State<HomeScreen> {
       body: PageBody(
         onMenu: () => openMenu(context),
         children: [
-          DisplayTitle(context.tr('hi_short'), context.tr('my_field')),
-          gap8,
           StreamBuilder<List<Device>>(
             stream: _devices,
             builder: (context, dSnap) => StreamBuilder<List<Field>>(
@@ -47,26 +44,30 @@ class _HomeScreenState extends State<HomeScreen> {
                 if (!snap.hasData) return const Loading();
                 final fields = snap.data!;
                 if (fields.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: EmptyState(
-                      icon: Icons.add_location_alt_outlined,
-                      title: context.tr('no_fields_title'),
-                      body: context.tr('no_fields_sub'),
-                      action: FilledButton.icon(
-                        onPressed: () =>
-                            Navigator.push(context, MaterialPageRoute(builder: (_) => const AddFieldScreen())),
-                        icon: const Icon(Icons.add),
-                        label: Text(context.tr('add_field')),
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      DisplayTitle(context.tr('hi_short'), context.tr('welcome_word')),
+                      gap16,
+                      EmptyState(
+                        icon: Icons.add_location_alt_outlined,
+                        title: context.tr('no_fields_title'),
+                        body: context.tr('no_fields_sub'),
+                        action: FilledButton.icon(
+                          onPressed: () =>
+                              Navigator.push(context, MaterialPageRoute(builder: (_) => const AddFieldScreen())),
+                          icon: const Icon(Icons.add),
+                          label: Text(context.tr('add_field')),
+                        ),
                       ),
-                    ),
+                    ],
                   );
                 }
                 final field = fields.firstWhere((f) => f.id == selectedId, orElse: () => fields.first);
                 return FieldScope(
                   fieldId: field.id,
                   builder: (context, f, r, w) =>
-                      _HomeContent(field: f, reading: r, weather: w, fields: fields, devices: dSnap.data ?? const []),
+                      HomeContent(field: f, reading: r, weather: w, fields: fields, devices: dSnap.data ?? const []),
                 );
               },
             ),
@@ -77,8 +78,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-class _HomeContent extends StatelessWidget {
-  const _HomeContent({
+class HomeContent extends StatelessWidget {
+  const HomeContent({
+    super.key,
     required this.field,
     required this.reading,
     required this.weather,
@@ -105,349 +107,372 @@ class _HomeContent extends StatelessWidget {
             for (final f in fields)
               ListTile(
                 leading: Icon(f.id == field.id ? Icons.radio_button_checked : Icons.radio_button_off, color: C.olive),
-                title: Text(f.name),
+                title: Text(f.name, style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text(context.tr(cropById(f.crop).key)),
                 onTap: () {
                   context.read<AppState>().selectField(f.id);
                   Navigator.pop(sheet);
                 },
               ),
+            ListTile(
+              leading: const Icon(Icons.add, color: C.olive),
+              title: Text(context.tr('add_field')),
+              onTap: () {
+                Navigator.pop(sheet);
+                _push(context, const AddFieldScreen());
+              },
+            ),
           ],
         ),
       ),
     );
   }
+
+  /// Alerts already shown by the watering card and the fertilizer tile are not repeated.
+  static const _shownElsewhere = {
+    'al_irr_urgent_t',
+    'al_irr_medium_t',
+    'al_irr_low_t',
+    'al_irr_none_t',
+    'al_fert_ready_t',
+    'al_fert_locked_t',
+  };
 
   @override
   Widget build(BuildContext context) {
     final r = reading;
     final device = devices.where((d) => d.id == field.deviceId).firstOrNull;
     final hasDevice = field.deviceId != null;
-    final online = device?.online ?? false;
-    final stale = r != null && !r.fresh && !r.manual; // device went quiet
+    final stale = r != null && !r.fresh && !r.manual; // the device went quiet
     final a = r == null ? null : analyze(field, r, weather);
-    final alerts = alertsFor(field, r, device, weather);
-
-    final statusColor = !hasDevice ? Tone.neutral.fg : (online ? Tone.good.fg : Tone.warn.fg);
-    final statusText = [
-      field.name,
-      context.tr(!hasDevice ? 'no_device' : (online ? 'device_online' : 'device_offline')),
-      if (r != null) context.tr('last_reading_ago', {'t': timeAgo(context, r.ts)}),
-    ].join(' · ');
+    final alerts = alertsFor(field, r, device, weather).where((x) => !_shownElsewhere.contains(x.titleKey)).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Icon(Icons.circle, size: 10, color: statusColor),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(statusText, style: const TextStyle(color: C.muted)),
-            ),
-            if (fields.length > 1)
-              IconButton(
-                tooltip: context.tr('switch_field'),
-                onPressed: () => _switchField(context),
-                icon: const Icon(Icons.swap_horiz, color: C.olive),
-              ),
-          ],
-        ),
-        gap12,
+        _FieldHeader(field: field, device: device, reading: r, onSwitch: () => _switchField(context)),
+        gap16,
 
-        // ---------- State banners ----------
+        // ---------- No data yet ----------
         if (r == null && !hasDevice)
           EmptyState(
             icon: Icons.sensors_off_outlined,
             title: context.tr('no_device_title'),
             body: context.tr('no_device_sub'),
-            action: FilledButton(
+            action: FilledButton.icon(
               onPressed: () => _push(context, PairDeviceScreen(fieldId: field.id)),
-              child: Text(context.tr('pair_a_device')),
+              icon: const Icon(Icons.qr_code_scanner),
+              label: Text(context.tr('pair_a_device')),
             ),
           )
         else if (r == null)
           EmptyState(
             icon: Icons.hourglass_top_rounded,
             title: context.tr('waiting_title'),
-            body: '${context.tr('waiting_sub')}\n\n${context.tr('demo_note')}',
-            action: OutlinedButton.icon(
-              onPressed: () => Db.sendTestReading(field.id),
-              icon: const Icon(Icons.science_outlined),
-              label: Text(context.tr('send_test_reading')),
-            ),
-          )
-        else if (stale)
+            body: context.tr('waiting_sub'),
+            action: device != null && !device.isThingSpeak
+                ? OutlinedButton.icon(
+                    onPressed: () => Db.sendTestReading(field.id),
+                    icon: const Icon(Icons.science_outlined),
+                    label: Text(context.tr('send_test_reading')),
+                  )
+                : null,
+          ),
+
+        if (stale) ...[
           InfoBanner(
             context.tr('offline_banner', {'d': fmtDate(context, r.ts), 't': timeAgo(context, r.ts)}),
             tone: Tone.warn,
             icon: Icons.cloud_off_outlined,
-          )
-        else if (!hasDevice)
-          AppCard(
-            child: Row(
-              children: [
-                const Icon(Icons.sensors_off_outlined, color: C.muted),
-                const SizedBox(width: 10),
-                Expanded(child: Text(context.tr('no_device_title'))),
-                TextButton(
-                  onPressed: () => _push(context, PairDeviceScreen(fieldId: field.id)),
-                  child: Text(context.tr('pair_a_device')),
-                ),
-              ],
-            ),
           ),
+          gap12,
+        ],
 
-        // ---------- Live overview ----------
-        if (a != null && !stale) ...[
-          if (!hasDevice) gap12,
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(context.tr('season_progress'), style: const TextStyle(fontWeight: FontWeight.w800)),
-                    const Spacer(),
-                    Text(
-                      context.tr('day_x_of_y', {'x': field.seasonDay, 'y': field.seasonDays}),
-                      style: const TextStyle(color: C.muted),
-                    ),
-                  ],
-                ),
-                gap8,
-                Bar(field.seasonDay / field.seasonDays, const Color(0xFF7FA526)),
-              ],
-            ),
+        // ---------- Today ----------
+        if (a != null) ...[
+          _WateringCard(
+            irr: a.irr,
+            reading: r!,
+            dimmed: stale,
+            onTap: () => _push(context, IrrigationScreen(fieldId: field.id)),
           ),
-          gap8,
+          gap12,
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: _MoistureTile(field: field, reading: r!),
+                  child: _FertilizerTile(
+                    fert: a.fert,
+                    onTap: () => _push(context, FertilizerScreen(fieldId: field.id)),
+                  ),
                 ),
-                const SizedBox(width: 8),
-                Expanded(child: _DevicesTile(devices: devices)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _WeatherTile(weather: weather, reading: r),
+                ),
               ],
             ),
           ),
+          const SizedBox(height: 22),
         ],
-        const SizedBox(height: 20),
 
-        // ---------- Alerts & advice (also when the device is offline) ----------
+        // ---------- Needs attention ----------
         if (r != null || hasDevice) FieldAlerts(field: field, alerts: alerts),
-        Text(context.tr('results'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-        gap12,
 
-        // ---------- Feature cards ----------
-        ..._cards(context, a, r, stale),
-
-        if (stale) ...[gap8, Text(context.tr('offline_tip'), style: const TextStyle(color: C.muted))],
-        if (r != null) ...[
-          gap8,
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(context.tr('your_readings'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                gap8,
-                ReferenceTable(refRows(fertSpecs, r)),
-              ],
-            ),
-          ),
-        ],
+        // ---------- Latest readings ----------
+        if (r != null) ReadingsOverview(rows: refRows(fertSpecs, r), time: r.ts),
       ],
     );
   }
+}
 
-  List<Widget> _cards(BuildContext context, Analysis? a, Reading? r, bool stale) {
-    final id = field.id;
-    final specs = [
-      (Icons.layers_outlined, 'soil_health', C.soilBg, C.soilFg, SoilHealthScreen(fieldId: id)),
-      (Icons.eco_outlined, 'crop_rec', C.cropBg, C.cropFg, CropScreen(fieldId: id)),
-      (Icons.shopping_bag_outlined, 'fertilizer', C.fertBg, C.fertFg, FertilizerScreen(fieldId: id)),
-      (Icons.water_drop_outlined, 'irrigation', C.irrBg, C.irrFg, IrrigationScreen(fieldId: id)),
-    ];
-    final out = <Widget>[];
-    for (var i = 0; i < specs.length; i++) {
-      final (icon, title, bg, fg, page) = specs[i];
-      Widget? chip, trailing;
-      String? body;
-      var expanded = false;
+/// Field name (tap to switch), crop and season day, and the device status.
+class _FieldHeader extends StatelessWidget {
+  const _FieldHeader({required this.field, required this.device, required this.reading, required this.onSwitch});
+  final Field field;
+  final Device? device;
+  final Reading? reading;
+  final VoidCallback onSwitch;
 
-      final comingSoon = i < 2; // Soil Health and Crop: models not added yet
-      if (comingSoon) {
-        chip = StatusChip(context.tr('coming_soon'), Tone.neutral);
-        body = context.tr('model_soon_card');
-      } else if (a == null) {
-        chip = StatusChip(context.tr('no_data'), Tone.neutral);
-      } else if (stale) {
-        chip = StatusChip(context.tr('outdated'), Tone.neutral);
-        body = context.tr('last_reading_at', {'d': fmtDate(context, r!.ts)});
-      } else if (i == 2) {
-        final f = a.fert;
-        chip = StatusChip(context.tr(f.locked ? 'locked' : 'ready'), f.locked ? Tone.bad : Tone.good);
-        trailing = Icon(f.locked ? Icons.lock_outline : Icons.check_circle_outline, color: fg);
-        body = f.locked ? context.tr('fert_card_locked') : context.tr('fert_card_ready', {'f': context.tr(f.bestKey!)});
-      } else {
-        final l = a.irr.level;
-        chip = StatusChip(context.tr(l.key), l.tone);
-        trailing = ScaleBar(tones: const [Tone.good, Tone.ok, Tone.warn, Tone.bad], active: l.index, width: 16);
-        final when = context.tr(l.whenKey);
-        body = l == IrrLevel.urgent ? context.tr('irr_card_urgent', {'when': when}) : when;
-        expanded = l == IrrLevel.urgent;
-      }
-
-      out
-        ..add(
-          _FeatureCard(
-            icon: icon,
-            title: context.tr(title),
-            bg: bg,
-            fg: fg,
-            chip: chip,
-            trailing: trailing,
-            body: body,
-            expanded: expanded,
-            dimmed: a == null || i < 2,
-            onTap: a == null || i < 2 ? null : () => _push(context, page),
+  @override
+  Widget build(BuildContext context) {
+    final d = device;
+    final (key, tone) = field.deviceId == null
+        ? ('no_device', Tone.neutral)
+        : ((d?.online ?? false) ? ('device_online', Tone.good) : ('device_offline', Tone.warn));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(context.tr('hi_short'), style: displayStyle(context.isAr, size: 22, color: C.brown)),
+        InkWell(
+          onTap: onSwitch,
+          borderRadius: BorderRadius.circular(8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(field.name, style: displayStyle(context.isAr, size: 36), overflow: TextOverflow.ellipsis),
+              ),
+              const Icon(Icons.expand_more, color: C.olive, size: 28),
+            ],
           ),
-        )
-        ..add(gap8);
-    }
-    return out;
+        ),
+        const SizedBox(height: 4),
+        Text(
+          '${context.tr(cropById(field.crop).key)} · ${context.tr('day_x_of_y', {'x': field.seasonDay, 'y': field.seasonDays})}',
+          style: const TextStyle(color: C.muted),
+        ),
+        gap8,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(20)),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.circle, size: 9, color: tone.fg),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  [
+                    context.tr(key),
+                    if (reading != null) context.tr('last_reading_ago', {'t': timeAgo(context, reading!.ts)}),
+                  ].join(' · '),
+                  style: TextStyle(color: tone.fg, fontWeight: FontWeight.w600, fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
-class _FeatureCard extends StatelessWidget {
-  const _FeatureCard({
-    required this.icon,
-    required this.title,
-    required this.bg,
-    required this.fg,
-    this.chip,
-    this.trailing,
-    this.body,
-    this.expanded = false,
-    this.dimmed = false,
-    this.onTap,
-  });
+/// The main card: today's watering need with a soil-moisture gauge.
+class _WateringCard extends StatelessWidget {
+  const _WateringCard({required this.irr, required this.reading, required this.onTap, this.dimmed = false});
+  final IrrResult irr;
+  final Reading reading;
+  final VoidCallback onTap;
+  final bool dimmed;
 
+  @override
+  Widget build(BuildContext context) {
+    final tone = irr.level.tone;
+    final m = reading.moisture;
+    return Opacity(
+      opacity: dimmed ? 0.65 : 1,
+      child: Material(
+        color: tone.bg,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(Icons.water_drop, color: tone.fg, size: 20),
+                    const SizedBox(width: 6),
+                    Text(
+                      context.tr('today_watering'),
+                      style: TextStyle(color: tone.fg, fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+                gap12,
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 92,
+                      height: 92,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          SizedBox.expand(
+                            child: CircularProgressIndicator(
+                              value: (m / 100).clamp(0, 1).toDouble(),
+                              strokeWidth: 9,
+                              strokeCap: StrokeCap.round,
+                              color: tone.fg,
+                              backgroundColor: Colors.white.withValues(alpha: 0.7),
+                            ),
+                          ),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${m.round()}%',
+                                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: tone.fg),
+                              ),
+                              Text(context.tr('moisture_word'), style: const TextStyle(fontSize: 11, color: C.muted)),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(context.tr(irr.level.key), style: displayStyle(context.isAr, size: 30, color: tone.fg)),
+                          const SizedBox(height: 4),
+                          Text(context.tr(irr.level.whenKey), style: const TextStyle(height: 1.3)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                gap8,
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        context.tr('see_why'),
+                        style: TextStyle(color: tone.fg, fontWeight: FontWeight.w700),
+                      ),
+                      Icon(
+                        Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right,
+                        color: tone.fg,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({required this.icon, required this.title, required this.value, this.sub, this.tone, this.onTap});
   final IconData icon;
-  final String title;
-  final Color bg, fg;
-  final Widget? chip, trailing;
-  final String? body;
-  final bool expanded, dimmed;
+  final String title, value;
+  final String? sub;
+  final Tone? tone;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Opacity(
-    opacity: dimmed ? 0.6 : 1,
-    child: AppCard(
-      color: bg,
+  Widget build(BuildContext context) {
+    final t = tone ?? Tone.neutral;
+    return AppCard(
       onTap: onTap,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               CircleAvatar(
-                radius: 19,
-                backgroundColor: fg,
-                child: Icon(icon, color: Colors.white, size: 19),
+                radius: 15,
+                backgroundColor: t.bg,
+                child: Icon(icon, size: 17, color: t.fg),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                    if (chip != null) ...[const SizedBox(height: 4), chip!],
-                  ],
-                ),
+                child: Text(title, style: const TextStyle(color: C.muted, fontSize: 13)),
               ),
-              ?trailing,
-              if (onTap != null && !expanded) ...[
-                const SizedBox(width: 6),
+              if (onTap != null)
                 Icon(
                   Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right,
+                  size: 18,
                   color: C.muted,
                 ),
-              ],
             ],
           ),
-          if (body != null) ...[const SizedBox(height: 8), Text(body!)],
-          if (expanded && onTap != null) ...[
-            gap12,
-            OutlinedButton(
-              onPressed: onTap,
-              style: OutlinedButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.6)),
-              child: Text(context.tr('view_details')),
-            ),
+          gap8,
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, height: 1.25)),
+          if (sub != null) ...[
+            const SizedBox(height: 2),
+            Text(sub!, style: const TextStyle(color: C.muted, fontSize: 12)),
           ],
-        ],
-      ),
-    ),
-  );
-}
-
-class _MoistureTile extends StatelessWidget {
-  const _MoistureTile({required this.field, required this.reading});
-  final Field field;
-  final Reading reading;
-  @override
-  Widget build(BuildContext context) {
-    final (key, tone, fill) = moistureLevel(reading);
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(context.tr('soil_moisture'), style: const TextStyle(fontWeight: FontWeight.w700)),
-          gap8,
-          Bar(fill, C.irrFg),
-          gap8,
-          Row(
-            children: [
-              Text('${reading.moisture.round()}%', style: const TextStyle(fontWeight: FontWeight.w800)),
-              const SizedBox(width: 6),
-              StatusChip(context.tr(key), tone),
-            ],
-          ),
         ],
       ),
     );
   }
 }
 
-class _DevicesTile extends StatelessWidget {
-  const _DevicesTile({required this.devices});
-  final List<Device> devices;
+class _FertilizerTile extends StatelessWidget {
+  const _FertilizerTile({required this.fert, required this.onTap});
+  final FertResult fert;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => _Tile(
+    icon: fert.locked ? Icons.lock_outline : Icons.spa_outlined,
+    title: context.tr('fertilizer'),
+    value: fert.locked ? context.tr('fert_paused_short') : context.tr(fert.bestKey!),
+    sub: fert.locked ? context.tr('water_first') : context.tr(confKey(fert.confidence)),
+    tone: fert.locked ? Tone.warn : Tone.good,
+    onTap: onTap,
+  );
+}
+
+class _WeatherTile extends StatelessWidget {
+  const _WeatherTile({required this.weather, required this.reading});
+  final Weather? weather;
+  final Reading reading;
   @override
   Widget build(BuildContext context) {
-    final paired = devices.where((d) => d.fieldId != null).toList();
-    final onlineCount = paired.where((d) => d.online).length;
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(context.tr('devices'), style: const TextStyle(fontWeight: FontWeight.w700)),
-          gap8,
-          Wrap(
-            spacing: 5,
-            runSpacing: 4,
-            children: [
-              for (final d in paired.take(8))
-                Icon(Icons.circle, size: 12, color: d.online ? Tone.good.fg : Tone.warn.fg),
-              if (paired.isEmpty) Icon(Icons.circle, size: 12, color: Tone.neutral.bg),
-            ],
-          ),
-          gap8,
-          Text(context.tr('x_online', {'x': onlineCount}), style: const TextStyle(color: C.muted)),
-        ],
-      ),
+    final w = weather;
+    return _Tile(
+      icon: Icons.wb_sunny_outlined,
+      title: context.tr('weather_today'),
+      value: w == null
+          ? '${reading.temp.round()}° · ${reading.humidity.round()}%'
+          : '${w.tMax.round()}° / ${w.tMin.round()}°',
+      sub: w == null
+          ? context.tr('from_station')
+          : context.tr('w_kpi_sub', {'r': f1(w.rainToday), 's': w.sunHours == null ? '—' : f1(w.sunHours!)}),
+      tone: Tone.ok,
     );
   }
 }

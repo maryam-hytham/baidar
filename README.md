@@ -231,7 +231,7 @@ Emulators can't scan real QR codes, so type the device ID instead.
 ## Testing
 
 ```
-flutter test                                   # 23 tests
+flutter test                                   # 23 app tests
 flutter test test/scenarios_test.dart          # prints model results for 9 example readings
 $env:TS_CHANNEL='3590411'; $env:TS_READ_KEY='…'; flutter test test/thingspeak_live_test.dart
 ```
@@ -259,27 +259,36 @@ Model results on example readings (`scenarios_test.dart`):
 
 ## Screens
 
-Bottom tabs: **Home · Dashboard · Fields · Devices · History**. **Settings** is the gear icon.
+Bottom tabs: **Home · Dashboard · Fields · History**. **Settings** is the gear icon.
 
-- **Home:**
-  - Field status: device online, last reading, season progress, soil moisture.
-  - **Warnings:** water now or within 24 h, fertilizer paused, a low nutrient, device offline, check
-    sensor, heat or cold, very humid air, update crop or soil.
-  - **Today's advice:** the fertilizer to use, watering, the rain forecast.
-  - Result cards and the **readings table**.
+- **Home:** what to do today on the selected field.
+  - **Header:** the field name (tap it to switch fields), crop, season day, and the device status pill.
+  - **Watering today:** a soil-moisture gauge, the watering level and what to do. Tap it for the
+    reasons.
+  - **Two tiles:** Fertilizer (the product, or "Paused") and the weather.
+  - **Needs attention:** only real warnings, such as a low nutrient, the device offline, checking the
+    sensor, heat or humidity, the rain forecast, or updating the crop. Nothing is repeated from the
+    cards above.
+  - **Latest readings:** colour-coded tiles, what each out-of-range value means, and the
+    normal-range table on request.
 - **Dashboard:**
   - Key numbers: moisture, irrigation, fertilizer, warnings, device, readings count, weather.
   - Charts: moisture (with the normal band and the urgent line), N/P/K, temperature and humidity.
   - Share of time in each watering level, for 24 h, 7 days or 30 days.
-- **Fertilizer:** locked or ready, the chosen fertilizer with its confidence and what it gives, two
-  other options, why it was chosen, the readings table, and the model and accuracy.
-- **Irrigation:** watering level with its confidence, why, the readings table, today's weather, and
-  the model, accuracy and input sources.
-- **Fields:** add (map or GPS), **edit**, pair, delete.
-- **Devices:** pair (QR or ID), unpair, send a test reading.
+- **Fields:** one card per field with its device. You can pair or unpair, edit the field, enter
+  values by hand, or delete it. Test readings appear only for demo devices with no data source.
+- **Fertilizer and Irrigation** (opened from Home):
+  - The result with its confidence.
+  - Why it was chosen.
+  - The readings table and today's weather.
+  - The model, its accuracy and where each input came from.
 - **History:** every result with its model version, filters, and CSV export.
-- **Settings:** language, account, notification switches, **About the models** (accuracy and
-  limits), help, feedback.
+- **Settings:** language, account, **About the models** (accuracy and limits), **Privacy and
+  security** with **Delete my account**, help, feedback.
+
+Removed as not useful yet: the separate Devices tab (now in Fields), the Soil Health and Crop cards
+that only said "Coming soon", the notification switches (no push notifications exist yet), and
+duplicated result cards.
 
 ---
 
@@ -324,14 +333,46 @@ firestore.rules                security rules
 
 ## Security
 
-- **Farm data:** each farmer can read and write only `users/{their uid}/…`.
-- **Devices:** a device can be paired with one account; others can't read or take it.
-- **Registry:** `stations` can't be listed or changed from the app. Signed-in users can read one
-  document by its ID, which is needed to pair a device.
-- **Firebase config:** `firebase_options.dart` and `google-services.json` are public client config,
-  not secrets; access is controlled by the rules. Keep the repository private anyway.
-- **ThingSpeak keys:** none are in the code. The live test reads them from environment variables.
-  For production, move ThingSpeak reading to a server so read keys never reach phones (see below).
+**Database rules** (`firestore.rules`):
+- Each farmer can read and write only their own data.
+- Every write is checked against an allow-list of fields, with types and sizes, so a modified app
+  can't store junk, extra fields or huge documents.
+- Readings must be numbers, and history entries must use known types.
+
+**Devices and keys:**
+- A device can only be paired if the admin registered it in `stations`, and only one account can
+  own it.
+- A ThingSpeak read key can be read only by the device's owner, or by anyone signed in while the
+  device is still unpaired, so it can be paired.
+- `stations` can't be listed or written from the app.
+- Read keys are no longer copied onto devices, and old copies are removed automatically.
+- No keys are in the code. The live test reads them from environment variables.
+
+**Rule tests:** `tool/rules-test` runs **32 tests** against the local Firestore emulator (never the
+real database): `cd tool/rules-test && npm install && firebase emulators:exec --only firestore "npm test"`.
+
+**Accounts:**
+- Passwords need at least 8 characters, with letters and a number.
+- **Settings → Delete my account** deletes the account and all its data (fields, readings, history,
+  devices, profile). It asks for a recent sign-in first.
+
+**Android:**
+- Release builds are signed with the Baidar upload key (`android/key.properties` points to
+  `C:/dev/baidar-keys/`). Both are outside Git. **Back up `C:\dev\baidar-keys`**: without it you
+  can't publish updates on Google Play.
+- App-data backup is off, and plain-HTTP traffic is blocked.
+- Release builds are obfuscated:
+  `flutter build apk --release --split-per-abi --obfuscate --split-debug-info=build/symbols`.
+
+**Website:** Firebase Hosting serves HTTPS only, with HSTS, `nosniff`, `X-Frame-Options: DENY`, a
+strict referrer policy and a permissions policy (camera and location for this site only).
+
+**Firebase config:** `firebase_options.dart` and `google-services.json` are public client config,
+not secrets.
+
+**Still recommended for production:**
+- **Firebase App Check:** needs reCAPTCHA and Play Integrity keys set up in the Firebase console.
+- **Server-side ThingSpeak reading:** keeps read keys off phones entirely.
 
 ---
 
@@ -349,7 +390,7 @@ firestore.rules                security rules
 | 5 | Soil Health and Crop models missing | two features show "Coming soon" | add the models |
 | 6 | ET₀ is a fixed value | small effect, but not real | port `predict_irrigation()`'s ET₀ |
 | 7 | Not tried with the real station and a real phone | sensor units and calibration may differ (mg/kg) | test with the hardware |
-| 8 | Release basics | | App Check, privacy policy, crash reporting, store listing, Arabic text review |
+| 8 | Release basics | | App Check, a published privacy policy page, crash reporting, store listing, Arabic text review |
 
 ---
 

@@ -45,7 +45,8 @@ class ThingSpeak {
     if (channel == null || !_busy.add(field.id)) return 0;
     try {
       final last = await Db.latestReadingTime(field.id);
-      final list = await feeds(channel, device.readKey, results: last == null ? 100 : 20);
+      final key = await Db.stationReadKey(device.id);
+      final list = await feeds(channel, key, results: last == null ? 100 : 20);
       final readings = [for (final f in list) ?Reading.fromThingSpeak(f)]
           .where((r) => last == null || r.ts.isAfter(last))
           .toList();

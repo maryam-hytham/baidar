@@ -5,14 +5,13 @@ import 'package:provider/provider.dart';
 import '../l10n/strings.dart';
 import '../state/app_state.dart';
 import 'dashboard_screen.dart';
-import 'devices_screen.dart';
 import 'fields_screen.dart';
 import 'history_screen.dart';
 import 'home_screen.dart';
 import 'menu_screen.dart';
 
 /// One navigator per tab so detail pages keep the bottom bar (as in the wireframes).
-final tabNavKeys = List.generate(5, (_) => GlobalKey<NavigatorState>());
+final tabNavKeys = List.generate(4, (_) => GlobalKey<NavigatorState>());
 
 void openMenu(BuildContext context) =>
     Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const MenuScreen()));
@@ -28,7 +27,7 @@ void showFieldOnHome(BuildContext context, String fieldId) {
 class HomeShell extends StatelessWidget {
   const HomeShell({super.key});
 
-  static const _pages = [HomeScreen(), DashboardScreen(), FieldsScreen(), DevicesScreen(), HistoryScreen()];
+  static const _pages = [HomeScreen(), DashboardScreen(), FieldsScreen(), HistoryScreen()];
 
   @override
   Widget build(BuildContext context) {
@@ -81,11 +80,6 @@ class HomeShell extends StatelessWidget {
               icon: const Icon(Icons.landscape_outlined),
               selectedIcon: const Icon(Icons.landscape),
               label: context.tr('nav_fields'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.sensors_outlined),
-              selectedIcon: const Icon(Icons.sensors),
-              label: context.tr('nav_devices'),
             ),
             NavigationDestination(
               icon: const Icon(Icons.history),

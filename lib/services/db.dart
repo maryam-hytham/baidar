@@ -152,7 +152,8 @@ class Db {
     }
     final newest = rs.map((r) => r.ts).reduce((a, b) => a.isAfter(b) ? a : b);
     if (!rs.first.manual && f.deviceId != null) {
-      batch.update(_devices.doc(f.deviceId), {'lastSeen': Timestamp.fromDate(newest)});
+      // Also removes a read key copied by older app versions.
+      batch.update(_devices.doc(f.deviceId), {'lastSeen': Timestamp.fromDate(newest), 'readKey': FieldValue.delete()});
     }
     await batch.commit();
   }
@@ -181,7 +182,6 @@ class Db {
     final station = await _fs.collection('stations').doc(deviceId).get();
     if (!station.exists) throw DeviceUnknownException();
     final channelId = station.data()?['channelId']?.toString();
-    final readKey = station.data()?['readKey']?.toString();
     final ref = _devices.doc(deviceId);
     DocumentSnapshot<Map<String, dynamic>> snap;
     try {
@@ -199,17 +199,50 @@ class Db {
     final batch = _fs.batch();
     if (oldDevice != null && oldDevice != deviceId) batch.delete(_devices.doc(oldDevice));
     if (prevField != null && prevField != fieldId) batch.update(_fields.doc(prevField), {'deviceId': null});
+    // Full overwrite (no merge): the device keeps only the allowed fields. The ThingSpeak read key
+    // stays in `stations` and is read only when syncing.
     batch.set(ref, {
       'ownerId': uid,
       'name': name,
       'fieldId': fieldId,
       'pairedAt': FieldValue.serverTimestamp(),
+      'lastSeen': snap.data()?['lastSeen'],
       'channelId': channelId,
-      'readKey': readKey,
-    }, SetOptions(merge: true));
+    });
     batch.update(_fields.doc(fieldId), {'deviceId': deviceId});
     await batch.commit();
     return channelId != null && channelId.isNotEmpty;
+  }
+
+  /// The ThingSpeak read key for [deviceId] (only readable by the device's owner).
+  static Future<String?> stationReadKey(String deviceId) async {
+    final s = await _fs.collection('stations').doc(deviceId).get();
+    return s.data()?['readKey']?.toString();
+  }
+
+  /// Deletes everything this farmer stored (fields, readings, history, devices, profile).
+  /// The caller then deletes the sign-in account.
+  static Future<void> deleteAllMyData() async {
+    Future<void> wipe(Query<Map<String, dynamic>> q) async {
+      while (true) {
+        final page = await q.limit(400).get();
+        if (page.docs.isEmpty) return;
+        final b = _fs.batch();
+        for (final d in page.docs) {
+          b.delete(d.reference);
+        }
+        await b.commit();
+      }
+    }
+
+    final fields = await _fields.get();
+    for (final f in fields.docs) {
+      await wipe(f.reference.collection('readings'));
+    }
+    await wipe(_fields);
+    await wipe(_history);
+    await wipe(_devices.where('ownerId', isEqualTo: uid));
+    await userDoc.delete();
   }
 
   /// Removes the device from this account so it can be paired again.

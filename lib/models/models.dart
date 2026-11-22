@@ -53,14 +53,14 @@ class Field {
 }
 
 class Device {
-  Device({required this.id, required this.name, this.fieldId, this.lastSeen, this.channelId, this.readKey});
+  Device({required this.id, required this.name, this.fieldId, this.lastSeen, this.channelId});
 
   final String id, name;
   final String? fieldId;
   final DateTime? lastSeen;
 
   /// The device's cloud data source, copied from the admin `stations` registry when paired.
-  final String? channelId, readKey;
+  final String? channelId;
 
   bool get isThingSpeak => channelId != null && channelId!.isNotEmpty;
 
@@ -72,7 +72,6 @@ class Device {
       fieldId: m['fieldId'] as String?,
       lastSeen: _ts(m['lastSeen']),
       channelId: m['channelId'] as String?,
-      readKey: m['readKey'] as String?,
     );
   }
 

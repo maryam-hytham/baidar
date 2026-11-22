@@ -273,7 +273,7 @@ class _SignupScreenState extends State<SignupScreen> {
             controller: _pw,
             helper: context.tr('pw_rule'),
             onSubmitted: _submit,
-            validator: (v) => (v ?? '').length >= 6 && RegExp(r'\d').hasMatch(v ?? '') ? null : context.tr('pw_rule'),
+            validator: (v) => strongPassword(v ?? '') ? null : context.tr('pw_rule'),
           ),
           const SizedBox(height: 28),
           FilledButton(
@@ -346,3 +346,7 @@ class _ForgotScreenState extends State<ForgotScreen> {
     ),
   );
 }
+
+/// At least 8 characters, with a letter (Latin or Arabic) and a number.
+bool strongPassword(String v) =>
+    v.length >= 8 && RegExp(r'\d').hasMatch(v) && RegExp('[A-Za-z\u0600-\u06FF]').hasMatch(v);

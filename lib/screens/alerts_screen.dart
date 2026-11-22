@@ -36,7 +36,7 @@ class FieldAlerts extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (showName) ...[Text(field.name, style: displayStyle(context.isAr, size: 22, color: C.olive)), gap8],
-          heading('warnings', warnings.length),
+          heading('needs_attention', warnings.length),
           if (warnings.isEmpty)
             AppCard(
               color: Tone.good.bg,

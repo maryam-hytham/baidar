@@ -81,28 +81,44 @@ ThemeData buildTheme(bool ar) {
   ).apply(bodyColor: C.text, displayColor: C.text);
   return base.copyWith(
     textTheme: textTheme,
-    inputDecorationTheme: const InputDecorationTheme(
-      border: UnderlineInputBorder(borderSide: BorderSide(color: C.line)),
-      enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFD5CFB6))),
-      focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: C.olive, width: 1.6)),
-      labelStyle: TextStyle(color: C.muted),
-      floatingLabelStyle: TextStyle(color: C.olive),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: C.line),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFE4DDC3)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: C.olive, width: 1.6),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: Tone.bad.fg),
+      ),
+      labelStyle: const TextStyle(color: C.muted),
+      floatingLabelStyle: const TextStyle(color: C.olive),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: C.olive,
         foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(52),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        minimumSize: const Size.fromHeight(54),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: C.olive,
-        minimumSize: const Size.fromHeight(48),
+        minimumSize: const Size.fromHeight(50),
         side: const BorderSide(color: C.olive, width: 1.2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
       ),
     ),
@@ -113,10 +129,29 @@ ThemeData buildTheme(bool ar) {
     switchTheme: SwitchThemeData(
       trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? C.olive : null),
     ),
+    floatingActionButtonTheme: const FloatingActionButtonThemeData(
+      backgroundColor: C.olive,
+      foregroundColor: Colors.white,
+      shape: StadiumBorder(),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    ),
+    bottomSheetTheme: const BottomSheetThemeData(
+      backgroundColor: C.cream,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Colors.white,
+      elevation: 3,
+      shadowColor: const Color(0x33475835),
       indicatorColor: C.fertBg,
-      height: 66,
+      height: 68,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => textTheme.labelMedium?.copyWith(
           fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,

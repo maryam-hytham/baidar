@@ -1,33 +1,112 @@
 rules_version = '2';
+
+// Baidar security rules.
+// - Every farmer can only read and write their own data (users/{uid}/...).
+// - Every write is checked for allowed fields, types and sizes, so a modified app
+//   cannot store junk or huge documents.
+// - A device belongs to one account; its ThingSpeak read key (in `stations`) can only be
+//   read by that account, or by anyone signed in while the device is still unpaired.
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ---------- helpers ----------
     function signedIn() { return request.auth != null; }
     function me() { return request.auth.uid; }
+    function isOwner(uid) { return signedIn() && me() == uid; }
+    function data() { return request.resource.data; }
+    function onlyKeys(keys) { return data().keys().hasOnly(keys); }
+    function str(v, max) { return v is string && v.size() <= max; }
+    function optStr(field, max) { return !(field in data()) || data()[field] == null || str(data()[field], max); }
+    function between(v, lo, hi) { return v is number && v >= lo && v <= hi; }
 
-    // Everything a farmer owns: profile, fields, readings, history.
-    match /users/{uid}/{document=**} {
-      allow read, write: if signedIn() && me() == uid;
+    function validProfile() {
+      return onlyKeys(['name', 'email', 'createdAt', 'urgentAlerts', 'dailyRecs', 'locale'])
+        && optStr('name', 100) && optStr('email', 200) && optStr('locale', 5);
     }
 
-    // Devices are global so one station can only belong to one account.
+    function validField() {
+      return onlyKeys(['name', 'lat', 'lng', 'area', 'crop', 'soil', 'seasonStart', 'seasonDays', 'deviceId', 'createdAt'])
+        && str(data().name, 80) && data().name.size() > 0
+        && between(data().lat, -90, 90) && between(data().lng, -180, 180)
+        && between(data().area, 0, 1000000)
+        && str(data().crop, 40) && str(data().soil, 40)
+        && data().seasonStart is timestamp
+        && data().seasonDays is int && data().seasonDays > 0 && data().seasonDays <= 1000
+        && optStr('deviceId', 64);
+    }
+
+    function validReading() {
+      return onlyKeys(['ts', 'ph', 'ec', 'n', 'p', 'k', 'moisture', 'om', 'temp', 'humidity', 'source'])
+        && data().ts is timestamp
+        && between(data().ph, -10, 100) && between(data().ec, -100, 1000)
+        && between(data().n, -1000, 100000) && between(data().p, -1000, 100000) && between(data().k, -1000, 100000)
+        && between(data().moisture, -100, 1000) && between(data().om, -100, 1000)
+        && between(data().temp, -100, 100) && between(data().humidity, -100, 1000)
+        && data().source in ['device', 'thingspeak', 'manual'];
+    }
+
+    function validHistory() {
+      return onlyKeys(['fieldId', 'fieldName', 'type', 'resultKey', 'model', 'ts'])
+        && str(data().fieldId, 64) && str(data().fieldName, 80)
+        && data().type in ['fertilizer', 'irrigation', 'soil', 'crop']
+        && str(data().resultKey, 64) && str(data().model, 40) && data().ts is timestamp;
+    }
+
+    function validDevice() {
+      return onlyKeys(['ownerId', 'name', 'fieldId', 'pairedAt', 'lastSeen', 'channelId'])
+        && data().ownerId == me()
+        && str(data().name, 80) && optStr('fieldId', 64) && optStr('channelId', 32);
+    }
+
+    // ---------- farmer data ----------
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile();
+
+      match /fields/{fieldId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validField();
+
+        match /readings/{readingId} {
+          allow read, delete: if isOwner(uid);
+          allow create, update: if isOwner(uid) && validReading();
+        }
+      }
+
+      match /history/{entryId} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid) && validHistory();
+      }
+    }
+
+    // ---------- devices (global so one device has one owner) ----------
     match /devices/{deviceId} {
-      allow read: if signedIn() && (resource == null || resource.data.ownerId == me());
-      allow create: if signedIn() && request.resource.data.ownerId == me();
-      allow update: if signedIn() && resource.data.ownerId == me() && request.resource.data.ownerId == me();
+      allow get: if signedIn() && (resource == null || resource.data.ownerId == me());
+      allow list: if signedIn() && resource.data.ownerId == me();
+      // Only devices registered by the admin in `stations` can be paired.
+      allow create: if signedIn() && validDevice()
+        && exists(/databases/$(database)/documents/stations/$(deviceId));
+      allow update: if signedIn() && resource.data.ownerId == me() && validDevice();
       allow delete: if signedIn() && resource.data.ownerId == me();
     }
 
-    // Admin registry: device ID -> data source. Filled in from the Firebase console, never by the app.
+    // ---------- admin registry: device ID -> data source ----------
+    // Written only from the Firebase console. The read key is visible only to the device's owner
+    // (or to anyone signed in while the device is unpaired, so it can be paired).
     match /stations/{deviceId} {
-      allow get: if signedIn();
+      allow get: if signedIn() && (
+        !exists(/databases/$(database)/documents/devices/$(deviceId))
+        || get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerId == me()
+      );
       allow list, write: if false;
     }
 
+    // ---------- feedback ----------
     match /feedback/{id} {
       allow create: if signedIn()
-        && request.resource.data.uid == me()
-        && request.resource.data.text is string
-        && request.resource.data.text.size() < 5000;
+        && data().keys().hasOnly(['uid', 'text', 'locale', 'ts'])
+        && data().uid == me()
+        && str(data().text, 5000) && data().text.size() > 0;
     }
   }
 }
