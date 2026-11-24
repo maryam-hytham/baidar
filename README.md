@@ -259,18 +259,23 @@ Model results on example readings (`scenarios_test.dart`):
 
 ## Screens
 
-Bottom tabs: **Home · Dashboard · Fields · History**. **Settings** is the gear icon.
+Bottom tabs: **Home · Dashboard · Fields · History**. The top bar has the language button, the
+**notifications bell** (with the number of new warnings) and **Settings** (gear).
 
-- **Home:** what to do today on the selected field.
-  - **Header:** the field name (tap it to switch fields), crop, season day, and the device status pill.
-  - **Watering today:** a soil-moisture gauge, the watering level and what to do. Tap it for the
-    reasons.
+- **Home:** what to do today on the selected field. Pull down to fetch the newest readings.
+  - **Greeting and date**, then one pill per field to switch quickly (and "Add field").
+  - **Field card:** name, crop, soil and area, the season progress (day X of Y, days to harvest)
+    and the device status.
+  - **Attention line:** how many warnings this field has and the most important one; tap it for
+    the notifications page. Green "All good today" when there are none.
+  - **Watering today:** a soil-moisture gauge, the watering level, what to do and the model's
+    confidence. "See why and how much" opens the reasons.
   - **Two tiles:** Fertilizer (the product, or "Paused") and the weather.
-  - **Needs attention:** only real warnings, such as a low nutrient, the device offline, checking the
-    sensor, heat or humidity, the rain forecast, or updating the crop. Nothing is repeated from the
-    cards above.
   - **Latest readings:** colour-coded tiles, what each out-of-range value means, and the
     normal-range table on request.
+- **Notifications (bell):** every alert for every field, grouped by field, newest warnings marked
+  "New". Filters: All · Need action · Advice. Tap an alert for its details page. Opening the page
+  marks the warnings as seen; the same warning counts as new again the next day.
 - **Dashboard:**
   - Key numbers: moisture, irrigation, fertilizer, warnings, device, readings count, weather.
   - Charts: moisture (with the normal band and the urgent line), N/P/K, temperature and humidity.

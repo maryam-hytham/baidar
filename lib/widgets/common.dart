@@ -12,6 +12,7 @@ import '../services/db.dart';
 import '../services/thingspeak.dart';
 import '../services/weather.dart';
 import '../state/app_state.dart';
+import '../screens/alerts_screen.dart' show BellButton;
 import '../theme.dart';
 
 // ---------------------------------------------------------------------------
@@ -77,20 +78,24 @@ class TopBar extends StatelessWidget {
   final Widget? leading;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 8, 12, 4),
-    child: Row(
-      children: [
-        if (leading != null) leading! else const LangButton(),
-        const Spacer(),
-        const Logo(),
-        if (onMenu != null)
-          IconButton(
-            onPressed: onMenu,
-            icon: const Icon(Icons.settings_outlined, color: C.olive),
-            tooltip: context.tr('menu'),
-          ),
-      ],
-    ),
+    padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 4),
+    child: onMenu != null
+        // Main tabs: logo · language · notifications · settings
+        ? Row(
+            children: [
+              const Logo(height: 28),
+              const Spacer(),
+              const LangButton(),
+              const SizedBox(width: 2),
+              const BellButton(),
+              IconButton(
+                onPressed: onMenu,
+                icon: const Icon(Icons.settings_outlined, color: C.olive),
+                tooltip: context.tr('menu'),
+              ),
+            ],
+          )
+        : Row(children: [if (leading != null) leading! else const LangButton(), const Spacer(), const Logo()]),
   );
 }
 
@@ -142,6 +147,47 @@ class AppCard extends StatelessWidget {
         borderRadius: radius,
         onTap: onTap,
         child: Padding(padding: padding ?? const EdgeInsets.all(16), child: child),
+      ),
+    );
+  }
+}
+
+/// Rounded selectable pill (field switcher, filters).
+class Pill extends StatelessWidget {
+  const Pill({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.selected = false,
+    this.icon,
+    this.dashed = false,
+  });
+  final String label;
+  final VoidCallback onTap;
+  final bool selected, dashed;
+  final IconData? icon;
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? Colors.white : C.olive;
+    return Material(
+      color: selected ? C.olive : (dashed ? Colors.transparent : Colors.white),
+      shape: StadiumBorder(side: BorderSide(color: selected ? C.olive : (dashed ? C.oliveSoft : C.line))),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[Icon(icon, size: 17, color: fg), const SizedBox(width: 6)],
+              Text(
+                label,
+                style: TextStyle(color: selected ? Colors.white : C.text, fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -370,10 +416,13 @@ class Loading extends StatelessWidget {
 
 /// Standard page body: header + padded scrolling column.
 class PageBody extends StatelessWidget {
-  const PageBody({super.key, required this.children, this.onMenu, this.showBack = false});
+  const PageBody({super.key, required this.children, this.onMenu, this.showBack = false, this.onRefresh});
   final List<Widget> children;
   final VoidCallback? onMenu;
   final bool showBack;
+
+  /// Pull down to refresh, when given.
+  final Future<void> Function()? onRefresh;
   @override
   Widget build(BuildContext context) => SafeArea(
     bottom: false,
@@ -396,7 +445,17 @@ class PageBody extends StatelessWidget {
               : null,
         ),
         Expanded(
-          child: ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 28), children: children),
+          child: onRefresh == null
+              ? ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 28), children: children)
+              : RefreshIndicator(
+                  onRefresh: onRefresh!,
+                  color: C.olive,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                    children: children,
+                  ),
+                ),
         ),
       ],
     ),

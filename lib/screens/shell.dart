@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
+import '../state/alerts_hub.dart';
 import '../state/app_state.dart';
 import 'dashboard_screen.dart';
 import 'fields_screen.dart';
@@ -26,6 +27,15 @@ void showFieldOnHome(BuildContext context, String fieldId) {
 
 class HomeShell extends StatelessWidget {
   const HomeShell({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(create: (_) => AlertsHub(), child: const _Shell());
+  }
+}
+
+class _Shell extends StatelessWidget {
+  const _Shell();
 
   static const _pages = [HomeScreen(), DashboardScreen(), FieldsScreen(), HistoryScreen()];
 
