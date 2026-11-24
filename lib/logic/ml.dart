@@ -11,7 +11,7 @@ import 'package:flutter/services.dart';
 /// standard-scale the 8 features, walk every tree, add the leaf values per class,
 /// then softmax.
 class TreeModel {
-  TreeModel._(this.json)
+  TreeModel._(Map<String, dynamic> json)
     : kind = json['kind'] as String,
       nClass = json['nclass'] as int,
       mean = _dl(json['mean']),
@@ -21,7 +21,11 @@ class TreeModel {
       crops = List<String>.from(json['crop'] as List),
       labels = List<String>.from(json['labels'] as List),
       fallbackSoil = json['fallbackSoil'] as int,
-      fallbackCrop = json['fallbackCrop'] as int {
+      fallbackCrop = json['fallbackCrop'] as int,
+      extra = {
+        for (final e in json.entries)
+          if (e.value is num) e.key: e.value as num,
+      } {
     final trees = json['trees'] as List;
     final classes = json['treeClass'] as List;
     _treeClass = Int32List.fromList(classes.cast<int>());
@@ -55,11 +59,13 @@ class TreeModel {
     _base = kind == 'xgb' ? _dl(json['base']) : List<double>.filled(nClass, 0);
   }
 
-  final Map<String, dynamic> json;
   final String kind; // 'xgb' | 'lgb'
   final int nClass, fallbackSoil, fallbackCrop;
   final List<double> mean, scale;
   final List<String> features, soils, crops, labels;
+
+  /// Small numeric settings from the export (e.g. fallbackRainfall, defaultEt0).
+  final Map<String, num> extra;
 
   late final Int32List _treeClass, _roots, _feat, _left, _right;
   late final Float64List _thr, _leaf;
@@ -141,10 +147,13 @@ class Models {
   static Future<void> load() => _loading ??= _load();
 
   static Future<void> _load() async {
-    final f = await rootBundle.loadString('assets/models/fertilizer_model.json', cache: false);
-    final i = await rootBundle.loadString('assets/models/irrigation_model.json', cache: false);
-    fertilizer = TreeModel.fromJson(await compute(_decode, f));
-    irrigation = TreeModel.fromJson(await compute(_decode, i));
+    // One at a time, and the text is dropped once parsed, to keep memory low on phones and browsers.
+    irrigation = TreeModel.fromJson(
+      await compute(_decode, await rootBundle.loadString('assets/models/irrigation_model.json', cache: false)),
+    );
+    fertilizer = TreeModel.fromJson(
+      await compute(_decode, await rootBundle.loadString('assets/models/fertilizer_model.json', cache: false)),
+    );
   }
 
   static Map<String, dynamic> _decode(String s) => jsonDecode(s) as Map<String, dynamic>;

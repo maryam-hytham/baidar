@@ -38,6 +38,8 @@
   <div id="boot" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:-apple-system,system-ui,sans-serif;color:#475835;text-align:center;padding:24px">
     <img src="icons/Icon-192.png" alt="" width="96" height="96" style="border-radius:22px">
     <div id="boot-msg">Loading… جارٍ التحميل…</div>
+    <div id="boot-step" style="font-size:12px;color:#6E6F62"></div>
+    <div id="boot-prev" style="display:none;font-size:12px;color:#9B5B24"></div>
     <div id="boot-err" style="display:none;max-width:420px;font-size:13px;color:#9B5B24;word-break:break-word"></div>
   </div>
   <script>
@@ -55,8 +57,33 @@
       };
       window.addEventListener('error', function (ev) { if (!window._baidarStarted) window.baidarShowError(ev.error || ev.message); });
       window.addEventListener('unhandledrejection', function (ev) { if (!window._baidarStarted) window.baidarShowError(ev.reason); });
-      window.addEventListener('flutter-first-frame', function () { window._baidarStarted = true; boot.remove(); });
-      setTimeout(function () { if (!window._baidarStarted) window.baidarShowError('Timed out while starting (60s).'); }, 60000);
+      // Start-up steps, shown small under the message so a stuck phone tells us where it stopped.
+      var names = {
+        page: 'page', engine: 'downloading app', engine_init: 'starting graphics', run: 'starting app',
+        firebase: 'connecting to Firebase', settings: 'reading settings', ui: 'drawing first screen'
+      };
+      var stage = 'page', t0 = Date.now();
+      var store = { get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+                    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+      var prev = store.get('baidar_boot');
+      if (prev && prev.indexOf('ok') !== 0) {
+        var p = document.getElementById('boot-prev');
+        p.style.display = 'block';
+        p.textContent = 'Last try stopped at: ' + prev;
+      }
+      function paint() {
+        document.getElementById('boot-step').textContent =
+          (names[stage] || stage) + ' · ' + Math.round((Date.now() - t0) / 1000) + 's';
+      }
+      window.baidarStage = function (s) { stage = s; store.set('baidar_boot', s + ' (' + Math.round((Date.now() - t0) / 1000) + 's)'); paint(); };
+      window.baidarStage('page');
+      var timer = setInterval(paint, 1000);
+      window.addEventListener('flutter-first-frame', function () {
+        window._baidarStarted = true; clearInterval(timer); store.set('baidar_boot', 'ok'); boot.remove();
+      });
+      setTimeout(function () {
+        if (!window._baidarStarted) window.baidarShowError('Timed out at step: ' + (names[stage] || stage));
+      }, 60000);
       // Remove the service worker and caches left by older versions of the site.
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
