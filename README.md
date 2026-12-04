@@ -272,8 +272,8 @@ Bottom tabs: **Home · Dashboard · Fields · History**. The top bar has the lan
     attention" show when something is wrong. Each alert has **Why? ›**: tap it for the page that
     explains the reason. More than four link to the notifications page.
   - **Field row:** a round picture of the crop, the field's name with a device dot, the **town and
-    region** of its location (for example "Sohar, Shamal al Batinah"), crop · soil · area, and a
-    season ring with the days to harvest. Tap it for **Field info**.
+    region** of its location (for example "Sohar, Shamal al Batinah"), crop · soil · area, and how
+    many days since planting. Tap it for **Field info**.
   - **Listen** (next to the greeting): reads the field and today's alerts aloud in Arabic or
     English, using the phone's text-to-speech voice.
   - **Motion:** sections fade in one after another, numbers count up, the moisture line draws
@@ -283,8 +283,12 @@ Bottom tabs: **Home · Dashboard · Fields · History**. The top bar has the lan
     weather (opens the 5-day forecast), and Readings (how many are normal). Readings opens a page
     with colour-coded tiles, what each out-of-range value means, and the normal-range table.
 - **Field info** (from the field row, or a field on the Fields tab): crop photo with the name and
-  place, the season bar from planting to expected harvest, everything the farmer entered (crop,
-  soil, area, planting date, season length, device) with an icon each, and a map of the location.
+  place, **This season** (the crop and when it was planted), everything the farmer entered (crop,
+  soil, area, planting date, device) with an icon each, and a map of the location.
+- **I harvested / change crop** (Field info, or the field's menu on Fields): the farmer says when
+  they harvest. They pick the new crop (with its picture) and the planting date; the field starts a
+  new season and the harvest is logged in History ("Harvest · Wheat, then planted Maize"). There
+  is no harvest countdown: crops and seasons vary too much to guess the date.
   The place name comes from the field's saved coordinates through BigDataCloud's free reverse
   geocoding (no key), is saved on the phone, and falls back to the coordinates offline.
 - **Look:** cream background (#FEFAE0), a floating bottom bar with 16px rounded corners, the
@@ -493,7 +497,9 @@ not secrets.
 - **الطقس:** من Open-Meteo مجاناً. الأمطار وساعات الشمس تدخل في نموذج الري، وهناك تنبيه عند توقع أكثر
   من 25 ملم من الأمطار.
 - **الرئيسية:** مشهد مزرعة مرسوم ومتحرك حسب الوقت والطقس، ثم **تنبيهات اليوم** (الري، السماد، ثم الباقي) وكل تنبيه فيه "ليش؟" يفتح السبب،
-  ثم صف الحقل باسم المنطقة من موقعه (مثل "صحار، شمال الباطنة")، ثم الرطوبة مع رسم 7 أيام.
+  ثم صف الحقل باسم المنطقة من موقعه (مثل "صحار، شمال الباطنة") وعدد الأيام من الزراعة، ثم الرطوبة مع رسم 7 أيام.
+- **الحصاد:** ما في عدّ تنازلي للحصاد. المزارع يضغط "حصدت / غيّرت المحصول"، يختار المحصول الجديد وتاريخ
+  الزراعة، ويبدأ موسم جديد ويُسجَّل الحصاد في السجل.
 - **الأجهزة:** المسؤول يسجّل رقم الجهاز ورقم قناته في `stations`، والمزارع يمسح رمز QR فقط.
 - **قبل الاستخدام الواسع** (التفاصيل في "Is it ready for farmers?"):
   - سحب القراءات من سيرفر، أي Cloud Function، ويحتاج خطة Blaze.

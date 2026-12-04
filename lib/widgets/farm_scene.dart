@@ -11,7 +11,6 @@ class FarmScene extends StatefulWidget {
   const FarmScene({super.key, this.rain = false, this.cloudy = false, this.hour});
   final bool rain, cloudy;
 
-
   /// Hour of the day (0–23); null = now.
   final int? hour;
 
@@ -85,7 +84,9 @@ class _ScenePainter extends CustomPainter {
       _Phase.evening => [const Color(0xFFE59A5F), const Color(0xFFF3C98B)],
       _Phase.night => [const Color(0xFF1F2E45), const Color(0xFF3D4E63)],
     };
-    final skyColors = rain ? [Color.lerp(sky[0], const Color(0xFF7D8A93), 0.55)!, Color.lerp(sky[1], const Color(0xFFA9B3B5), 0.55)!] : sky;
+    final skyColors = rain
+        ? [Color.lerp(sky[0], const Color(0xFF7D8A93), 0.55)!, Color.lerp(sky[1], const Color(0xFFA9B3B5), 0.55)!]
+        : sky;
     canvas.drawRect(
       Offset.zero & size,
       Paint()
@@ -102,7 +103,11 @@ class _ScenePainter extends CustomPainter {
       for (var i = 0; i < 26; i++) {
         final x = r.nextDouble() * w, y = r.nextDouble() * h * 0.55;
         final tw = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(2 * math.pi * (t * 3 + i * 0.37)));
-        canvas.drawCircle(Offset(x, y), 0.6 + r.nextDouble() * 0.9, Paint()..color = Colors.white.withValues(alpha: tw * 0.85));
+        canvas.drawCircle(
+          Offset(x, y),
+          0.6 + r.nextDouble() * 0.9,
+          Paint()..color = Colors.white.withValues(alpha: tw * 0.85),
+        );
       }
     }
 
@@ -137,7 +142,9 @@ class _ScenePainter extends CustomPainter {
     // ---- Clouds drifting ----
     final cloudPaint = Paint()
       ..color = (rain ? const Color(0xFFE3E6E6) : Colors.white).withValues(alpha: p == _Phase.night ? 0.22 : 0.85);
-    final clouds = cloudy ? const [(0.05, 0.22, 1.0), (0.45, 0.12, 0.8), (0.8, 0.30, 1.1)] : const [(0.2, 0.2, 0.75), (0.7, 0.14, 0.6)];
+    final clouds = cloudy
+        ? const [(0.05, 0.22, 1.0), (0.45, 0.12, 0.8), (0.8, 0.30, 1.1)]
+        : const [(0.2, 0.2, 0.75), (0.7, 0.14, 0.6)];
     for (final (x0, y0, s) in clouds) {
       final x = ((x0 + t * (0.6 / s)) % 1.3 - 0.15) * w;
       _cloud(canvas, Offset(x, h * y0), 16 * s, cloudPaint);

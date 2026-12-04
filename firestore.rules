@@ -48,7 +48,7 @@ service cloud.firestore {
     function validHistory() {
       return onlyKeys(['fieldId', 'fieldName', 'type', 'resultKey', 'model', 'ts'])
         && str(data().fieldId, 64) && str(data().fieldName, 80)
-        && data().type in ['fertilizer', 'irrigation', 'soil', 'crop']
+        && data().type in ['fertilizer', 'irrigation', 'soil', 'crop', 'harvest']
         && str(data().resultKey, 64) && str(data().model, 40) && data().ts is timestamp;
     }
 

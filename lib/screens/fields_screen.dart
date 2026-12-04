@@ -196,12 +196,14 @@ class _FieldCard extends StatelessWidget {
                 PopupMenuButton<String>(
                   onSelected: (v) => switch (v) {
                     'home' => onHome(),
+                    'season' => showNewSeasonSheet(context, f),
                     'edit' => onEdit(),
                     'manual' => onManual(),
                     _ => onDelete(),
                   },
                   itemBuilder: (_) => [
                     PopupMenuItem(value: 'home', child: Text(context.tr('open_on_home'))),
+                    PopupMenuItem(value: 'season', child: Text(context.tr('harvested_btn'))),
                     PopupMenuItem(value: 'edit', child: Text(context.tr('edit_field'))),
                     PopupMenuItem(value: 'manual', child: Text(context.tr('enter_by_hand'))),
                     PopupMenuItem(

@@ -243,9 +243,14 @@ class HomeContent extends StatelessWidget {
     final raining = (weather?.rainToday ?? 0) >= 1;
 
     // Read-aloud: the field, then today's alerts in order.
-    final spoken = a == null ? null : [field.name, context.tr('today_alerts'), for (final t in alerts) t.title].join('. ');
+    final spoken = a == null
+        ? null
+        : [field.name, context.tr('today_alerts'), for (final t in alerts) t.title].join('. ');
     var step = 0;
-    Widget enter(Widget child) => FadeSlideIn(delay: Duration(milliseconds: 70 * step++), child: child);
+    Widget enter(Widget child) => FadeSlideIn(
+      delay: Duration(milliseconds: 70 * step++),
+      child: child,
+    );
 
     // Order: what to do today first, then which field, then today's numbers. One phone screen.
     return Column(
@@ -268,10 +273,7 @@ class HomeContent extends StatelessWidget {
         ],
 
         // ---------- 1. Today's alerts (tap one to see why) ----------
-        if (alerts.isNotEmpty) ...[
-          enter(_TodayAlerts(key: ValueKey(field.id), alerts: alerts)),
-          gap12,
-        ],
+        if (alerts.isNotEmpty) ...[enter(_TodayAlerts(key: ValueKey(field.id), alerts: alerts)), gap12],
 
         // ---------- 2. The field ----------
         enter(
@@ -312,39 +314,41 @@ class HomeContent extends StatelessWidget {
 
         // ---------- 3. Today's numbers ----------
         if (r != null)
-          enter(IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  flex: 5,
-                  child: _MoistureTile(
-                    fieldId: field.id,
-                    reading: r,
-                    history: history,
-                    onTap: () => context.read<AppState>().setTab(1),
+          enter(
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: _MoistureTile(
+                      fieldId: field.id,
+                      reading: r,
+                      history: history,
+                      onTap: () => context.read<AppState>().setTab(1),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 4,
-                  child: _WeatherTile(
-                    weather: weather,
-                    reading: r,
-                    onTap: () => _push(context, WeatherScreen(fieldId: field.id)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 4,
+                    child: _WeatherTile(
+                      weather: weather,
+                      reading: r,
+                      onTap: () => _push(context, WeatherScreen(fieldId: field.id)),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 4,
-                  child: _ReadingsTile(
-                    reading: r,
-                    onTap: () => _push(context, ReadingsScreen(fieldId: field.id)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    flex: 4,
+                    child: _ReadingsTile(
+                      reading: r,
+                      onTap: () => _push(context, ReadingsScreen(fieldId: field.id)),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          )),
+          ),
       ],
     );
   }
@@ -585,8 +589,16 @@ class _Greeting extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          DateFormat(context.isAr ? 'EEEE، d MMMM' : 'EEEE, d MMMM', context.isAr ? 'ar' : 'en').format(now),
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13, shadows: shadow),
+                          DateFormat(
+                            context.isAr ? 'EEEE، d MMMM' : 'EEEE, d MMMM',
+                            context.isAr ? 'ar' : 'en',
+                          ).format(now),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                            shadows: shadow,
+                          ),
                         ),
                         Text(
                           context.tr(key),
@@ -715,14 +727,16 @@ class _FieldStrip extends StatelessWidget {
         ? ('no_device', const Color(0xFFB9B39A))
         : ((d?.online ?? false) ? ('device_online', Tone.good.fg) : ('device_offline', Tone.warn.fg));
     final area = context.tr('dunum_x', {'x': f.area.toStringAsFixed(f.area % 1 == 0 ? 0 : 1)});
-    final left = f.seasonDays - f.seasonDay;
-    final progress = (f.seasonDay / f.seasonDays).clamp(0, 1).toDouble();
+    final age = DateTime.now().difference(f.seasonStart).inDays.clamp(0, 9999);
     return AppCard(
       onTap: onTap,
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
       child: Row(
         children: [
-          Hero(tag: 'crop-${f.id}', child: CropAvatar(f.crop, size: 56, ring: C.cropBg)),
+          Hero(
+            tag: 'crop-${f.id}',
+            child: CropAvatar(f.crop, size: 56, ring: C.cropBg),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -751,7 +765,10 @@ class _FieldStrip extends StatelessWidget {
                     const Icon(Icons.location_on_rounded, size: 15, color: C.brown),
                     const SizedBox(width: 3),
                     Expanded(
-                      child: PlaceText(f, style: const TextStyle(color: C.brown, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                      child: PlaceText(
+                        f,
+                        style: const TextStyle(color: C.brown, fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ],
                 ),
@@ -766,35 +783,28 @@ class _FieldStrip extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          SizedBox(
+          // Days since planting (no harvest countdown: the farmer says when they harvest).
+          Container(
             width: 62,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(color: C.cropBg, borderRadius: BorderRadius.circular(14)),
             child: Column(
               children: [
-                Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    CountUp(
-                      value: progress,
-                      duration: const Duration(milliseconds: 1200),
-                      builder: (context, v) => Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Ring(v, C.olive, size: 44),
-                          Text(
-                            '${(v * 100).round()}%',
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: C.olive),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                CountUp(
+                  value: age.toDouble(),
+                  builder: (context, v) => Text(
+                    '${v.round()}',
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: C.olive, height: 1.1),
+                  ),
                 ),
-                const SizedBox(height: 4),
                 Text(
-                  left <= 0 ? context.tr('harvest_time') : context.tr('days_to_harvest', {'x': left}),
+                  context.tr('days_word'),
+                  style: const TextStyle(color: C.olive, fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  context.tr('since_planting'),
                   textAlign: TextAlign.center,
-                  maxLines: 2,
-                  style: const TextStyle(color: C.muted, fontSize: 10.5, height: 1.2),
+                  style: const TextStyle(color: C.muted, fontSize: 10, height: 1.2),
                 ),
               ],
             ),
@@ -888,10 +898,7 @@ class _MoistureTileState extends State<_MoistureTile> {
       ),
     );
     if (widget.history != null) return body(widget.history!);
-    return StreamBuilder<List<Reading>>(
-      stream: _week,
-      builder: (context, snap) => body(snap.data ?? [r]),
-    );
+    return StreamBuilder<List<Reading>>(stream: _week, builder: (context, snap) => body(snap.data ?? [r]));
   }
 }
 
@@ -976,7 +983,12 @@ class _Tile extends StatelessWidget {
             child: Icon(icon, size: 17, color: t.fg),
           ),
           const SizedBox(height: 6),
-          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: 11.5)),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: C.muted, fontSize: 11.5),
+          ),
           Text(
             value,
             maxLines: 2,

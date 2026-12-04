@@ -87,6 +87,21 @@ class Db {
   /// Updates a field's details (name, area, crop, soil, season).
   static Future<void> updateField(String id, Map<String, dynamic> data) => _fields.doc(id).update(data);
 
+  /// The farmer harvested: logs the harvest and starts a new season with [newCrop].
+  static Future<void> startNewSeason(Field f, {required String newCrop, required DateTime planted}) async {
+    final batch = _fs.batch();
+    batch.update(_fields.doc(f.id), {'crop': newCrop, 'seasonStart': Timestamp.fromDate(planted)});
+    batch.set(_history.doc(), {
+      'fieldId': f.id,
+      'fieldName': f.name,
+      'type': 'harvest',
+      'resultKey': 'crop_${f.crop}',
+      'model': newCrop,
+      'ts': Timestamp.now(),
+    });
+    await batch.commit();
+  }
+
   static Future<void> deleteField(Field f) async {
     final readings = await _readings(f.id).get();
     var batch = _fs.batch();

@@ -20,7 +20,6 @@ class _EditFieldScreenState extends State<EditFieldScreen> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.field.name);
   late final _area = TextEditingController(text: _num(widget.field.area));
-  late final _days = TextEditingController(text: '${widget.field.seasonDays}');
   // A crop/soil from an older app version is not offered any more: the farmer has to choose again.
   late String? _crop = isOfferedCrop(widget.field.crop) ? widget.field.crop : null;
   late String? _soil = isOfferedSoil(widget.field.soil) ? widget.field.soil : null;
@@ -33,7 +32,6 @@ class _EditFieldScreenState extends State<EditFieldScreen> {
   void dispose() {
     _name.dispose();
     _area.dispose();
-    _days.dispose();
     super.dispose();
   }
 
@@ -47,7 +45,6 @@ class _EditFieldScreenState extends State<EditFieldScreen> {
         'crop': _crop,
         'soil': _soil,
         'seasonStart': Timestamp.fromDate(_start),
-        'seasonDays': int.parse(_days.text.trim()),
       });
       if (mounted) {
         toast(context, context.tr('saved'));
@@ -106,35 +103,20 @@ class _EditFieldScreenState extends State<EditFieldScreen> {
                 validator: (v) => v == null ? context.tr('err_required') : null,
               ),
               gap12,
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: () async {
-                        final d = await showDatePicker(
-                          context: context,
-                          initialDate: _start,
-                          firstDate: DateTime.now().subtract(const Duration(days: 730)),
-                          lastDate: DateTime.now().add(const Duration(days: 365)),
-                        );
-                        if (d != null) setState(() => _start = d);
-                      },
-                      child: InputDecorator(
-                        decoration: InputDecoration(labelText: context.tr('season_start')),
-                        child: Text(MaterialLocalizations.of(context).formatMediumDate(_start)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _days,
-                      keyboardType: TextInputType.number,
-                      decoration: InputDecoration(labelText: context.tr('season_length')),
-                      validator: (v) => (int.tryParse((v ?? '').trim()) ?? 0) > 0 ? null : context.tr('err_number'),
-                    ),
-                  ),
-                ],
+              InkWell(
+                onTap: () async {
+                  final d = await showDatePicker(
+                    context: context,
+                    initialDate: _start,
+                    firstDate: DateTime.now().subtract(const Duration(days: 730)),
+                    lastDate: DateTime.now().add(const Duration(days: 365)),
+                  );
+                  if (d != null) setState(() => _start = d);
+                },
+                child: InputDecorator(
+                  decoration: InputDecoration(labelText: context.tr('planted_date')),
+                  child: Text(MaterialLocalizations.of(context).formatMediumDate(_start)),
+                ),
               ),
             ],
           ),

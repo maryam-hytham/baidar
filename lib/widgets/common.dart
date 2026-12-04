@@ -439,7 +439,10 @@ class CropAvatar extends StatelessWidget {
         fit: BoxFit.cover,
         cacheWidth: (size * 3).round(),
         excludeFromSemantics: true,
-        errorBuilder: (_, _, _) => Container(color: C.cropBg, child: const Icon(Icons.grass, color: C.cropFg)),
+        errorBuilder: (_, _, _) => Container(
+          color: C.cropBg,
+          child: const Icon(Icons.grass, color: C.cropFg),
+        ),
       ),
     ),
   );
@@ -469,12 +472,8 @@ class _PlaceTextState extends State<PlaceText> {
     }
     return FutureBuilder<String?>(
       future: _name,
-      builder: (context, snap) => Text(
-        snap.data ?? f.place,
-        maxLines: widget.maxLines,
-        overflow: TextOverflow.ellipsis,
-        style: widget.style,
-      ),
+      builder: (context, snap) =>
+          Text(snap.data ?? f.place, maxLines: widget.maxLines, overflow: TextOverflow.ellipsis, style: widget.style),
     );
   }
 }

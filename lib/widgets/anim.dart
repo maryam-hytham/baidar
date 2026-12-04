@@ -50,7 +50,12 @@ class _FadeSlideInState extends State<FadeSlideIn> with SingleTickerProviderStat
 
 /// Counts a number up from 0 when it first appears, and smoothly to new values after that.
 class CountUp extends StatelessWidget {
-  const CountUp({super.key, required this.value, required this.builder, this.duration = const Duration(milliseconds: 900)});
+  const CountUp({
+    super.key,
+    required this.value,
+    required this.builder,
+    this.duration = const Duration(milliseconds: 900),
+  });
   final double value;
   final Widget Function(BuildContext context, double v) builder;
   final Duration duration;

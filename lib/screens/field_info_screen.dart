@@ -62,8 +62,7 @@ class FieldInfoBody extends StatelessWidget {
     final d = device;
     final loc = context.isAr ? 'ar' : 'en';
     final date = DateFormat('d MMMM y', loc);
-    final harvest = f.seasonStart.add(Duration(days: f.seasonDays));
-    final progress = (f.seasonDay / f.seasonDays).clamp(0, 1).toDouble();
+    final age = DateTime.now().difference(f.seasonStart).inDays.clamp(0, 9999);
     final area = context.tr('dunum_x', {'x': f.area.toStringAsFixed(f.area % 1 == 0 ? 0 : 1)});
     final (devKey, devTone) = f.deviceId == null
         ? ('no_device', Tone.neutral)
@@ -117,7 +116,11 @@ class FieldInfoBody extends StatelessWidget {
                                 Expanded(
                                   child: PlaceText(
                                     f,
-                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -134,45 +137,39 @@ class FieldInfoBody extends StatelessWidget {
         ),
         gap16,
 
-        // ---------- Season ----------
+        // ---------- This season: the crop now, and "I harvested" ----------
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text(context.tr('current_season'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              gap12,
               Row(
                 children: [
-                  const Icon(Icons.eco_rounded, color: C.olive, size: 20),
-                  const SizedBox(width: 6),
+                  CropAvatar(f.crop, size: 46, ring: C.cropBg),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Text(context.tr('season_word'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-                  ),
-                  Text(
-                    context.tr('day_x_of_y', {'x': f.seasonDay, 'y': f.seasonDays}),
-                    style: const TextStyle(fontWeight: FontWeight.w700, color: C.olive),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          context.tr(cropById(f.crop).key),
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                        ),
+                        Text(
+                          '${date.format(f.seasonStart)} · ${context.tr('planted_ago', {'x': age})}',
+                          style: const TextStyle(color: C.muted, fontSize: 12.5),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
               gap12,
-              CountUp(
-                value: progress,
-                duration: const Duration(milliseconds: 1200),
-                builder: (context, v) => ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(
-                    value: v,
-                    minHeight: 10,
-                    color: C.oliveSoft,
-                    backgroundColor: C.cropBg,
-                  ),
-                ),
-              ),
-              gap8,
-              Row(
-                children: [
-                  _Stage(Icons.grass_rounded, context.tr('planted_on'), date.format(f.seasonStart)),
-                  const Spacer(),
-                  _Stage(Icons.agriculture_rounded, context.tr('harvest_on'), date.format(harvest), end: true),
-                ],
+              FilledButton.tonalIcon(
+                onPressed: () => showNewSeasonSheet(context, f),
+                icon: const Icon(Icons.agriculture_rounded),
+                label: Text(context.tr('harvested_btn')),
               ),
             ],
           ),
@@ -206,11 +203,6 @@ class FieldInfoBody extends StatelessWidget {
                 leading: const _IconBox(Icons.event_rounded, C.cropBg, C.cropFg),
                 label: context.tr('planted_on'),
                 value: date.format(f.seasonStart),
-              ),
-              _InfoRow(
-                leading: const _IconBox(Icons.date_range_rounded, C.cropBg, C.cropFg),
-                label: context.tr('season_word'),
-                value: context.tr('days_x', {'x': f.seasonDays}),
               ),
               _InfoRow(
                 leading: _IconBox(Icons.sensors_rounded, devTone.bg, devTone.fg),
@@ -317,28 +309,6 @@ class FieldInfoBody extends StatelessWidget {
   }
 }
 
-class _Stage extends StatelessWidget {
-  const _Stage(this.icon, this.label, this.value, {this.end = false});
-  final IconData icon;
-  final String label, value;
-  final bool end;
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: end ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-    children: [
-      Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: C.muted),
-          const SizedBox(width: 4),
-          Text(label, style: const TextStyle(color: C.muted, fontSize: 12)),
-        ],
-      ),
-      Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-    ],
-  );
-}
-
 class _IconBox extends StatelessWidget {
   const _IconBox(this.icon, this.bg, this.fg);
   final IconData icon;
@@ -379,6 +349,150 @@ class _InfoRow extends StatelessWidget {
           ),
         ),
       ],
+    ),
+  );
+}
+
+/// "I harvested / change crop": choose the new crop and planting date, then start a new season.
+Future<void> showNewSeasonSheet(BuildContext context, Field f) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  useRootNavigator: true,
+  showDragHandle: true,
+  builder: (_) => _NewSeasonSheet(field: f),
+);
+
+class _NewSeasonSheet extends StatefulWidget {
+  const _NewSeasonSheet({required this.field});
+  final Field field;
+  @override
+  State<_NewSeasonSheet> createState() => _NewSeasonSheetState();
+}
+
+class _NewSeasonSheetState extends State<_NewSeasonSheet> {
+  late String _crop = crops.firstWhere((c) => c.id != widget.field.crop, orElse: () => crops.first).id;
+  DateTime _planted = DateTime.now();
+  bool _busy = false;
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    try {
+      await Db.startNewSeason(widget.field, newCrop: _crop, planted: _planted);
+      if (!mounted) return;
+      Navigator.pop(context);
+      toast(context, context.tr('season_started'));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _busy = false);
+        toast(context, context.tr('err_generic'));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = widget.field;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.agriculture_rounded, color: C.brown, size: 26),
+                const SizedBox(width: 8),
+                Text(context.tr('harvest_title'), style: displayStyle(context.isAr, size: 24, color: C.brown)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              context.tr('harvest_sub', {'crop': context.tr(cropById(f.crop).key)}),
+              style: const TextStyle(color: C.muted, height: 1.4),
+            ),
+            gap16,
+            Text(context.tr('new_crop'), style: const TextStyle(fontWeight: FontWeight.w800)),
+            gap8,
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final c in crops)
+                  _CropChoice(
+                    crop: c.id,
+                    label: context.tr(c.key),
+                    selected: c.id == _crop,
+                    onTap: () => setState(() => _crop = c.id),
+                  ),
+              ],
+            ),
+            gap16,
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () async {
+                final d = await showDatePicker(
+                  context: context,
+                  initialDate: _planted,
+                  firstDate: DateTime.now().subtract(const Duration(days: 365)),
+                  lastDate: DateTime.now().add(const Duration(days: 365)),
+                );
+                if (d != null) setState(() => _planted = d);
+              },
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  labelText: context.tr('planted_date'),
+                  prefixIcon: const Icon(Icons.event_rounded),
+                ),
+                child: Text(MaterialLocalizations.of(context).formatMediumDate(_planted)),
+              ),
+            ),
+            gap16,
+            FilledButton.icon(
+              onPressed: _busy ? null : _save,
+              icon: _busy
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.check_rounded),
+              label: Text(context.tr('start_season')),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A crop to pick: its picture and name; the chosen one is outlined in olive.
+class _CropChoice extends StatelessWidget {
+  const _CropChoice({required this.crop, required this.label, required this.selected, required this.onTap});
+  final String crop, label;
+  final bool selected;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Pressable(
+    onTap: onTap,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      decoration: BoxDecoration(
+        color: selected ? C.cropBg : Colors.white,
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: selected ? C.olive : C.line, width: selected ? 2 : 1),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(30),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 12, 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CropAvatar(crop, size: 30, ring: Colors.transparent),
+              const SizedBox(width: 6),
+              Text(label, style: TextStyle(fontWeight: selected ? FontWeight.w800 : FontWeight.w600, fontSize: 13)),
+            ],
+          ),
+        ),
+      ),
     ),
   );
 }

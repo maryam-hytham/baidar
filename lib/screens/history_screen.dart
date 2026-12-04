@@ -13,6 +13,7 @@ const _types = {
   'crop': ('crop_rec', Icons.eco_outlined, C.cropBg, C.cropFg),
   'fertilizer': ('fertilizer', Icons.shopping_bag_outlined, C.fertBg, C.fertFg),
   'irrigation': ('irrigation', Icons.water_drop_outlined, C.irrBg, C.irrFg),
+  'harvest': ('hist_harvest', Icons.agriculture_outlined, Color(0xFFF5EBC6), Color(0xFF9A7A1E)),
 };
 
 class HistoryScreen extends StatefulWidget {
@@ -124,7 +125,9 @@ class _HistoryTile extends StatelessWidget {
                 ),
                 Text(fmtDate(context, e.ts), style: const TextStyle(color: C.muted, fontSize: 13)),
                 Text(
-                  context.tr('history_meta', {'f': e.fieldName, 'v': e.model}),
+                  e.type == 'harvest'
+                      ? context.tr('harvest_meta', {'f': e.fieldName, 'c': context.tr('crop_${e.model}')})
+                      : context.tr('history_meta', {'f': e.fieldName, 'v': e.model}),
                   style: const TextStyle(color: C.muted, fontSize: 13),
                 ),
               ],
