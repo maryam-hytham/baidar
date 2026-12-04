@@ -999,13 +999,12 @@ const Map<String, (String, String)> _strings = {
   'next_days': ('Next days', 'الأيام القادمة'),
   'mm_x': ('{x} mm', '{x} ملم'),
   'h_x': ('{x} h', '{x} س'),
-  // ---- v1.6: today's tasks, field info, place name ----
-  'today_tasks': ('Today’s tasks', 'مهام اليوم'),
-  'tasks_left': ('{x} left', 'باقي {x}'),
-  'tasks_all_done': ('All done', 'تمّت كلها'),
+  // ---- v1.6: today's alerts, field info, place name ----
+  'today_alerts': ('Today’s alerts', 'تنبيهات اليوم'),
+  'need_attention_x': ('{x} need attention', '{x} تحتاج انتباهك'),
+  'all_good_short': ('All good', 'كل شيء بخير'),
+  'why_word': ('Why?', 'ليش؟'),
   'more_x': ('{n} more in notifications', '{n} أخرى في التنبيهات'),
-  'mark_done': ('Mark as done', 'تمّ'),
-  'nothing_today': ('Nothing to do today. Your field is fine.', 'لا شيء مطلوب اليوم. حقلك بخير.'),
   'task_fert': ('Best fertilizer now: {f}', 'السماد الأنسب الآن: {f}'),
   'field_info': ('Field info', 'معلومات الحقل'),
   'location_word': ('Location', 'الموقع'),

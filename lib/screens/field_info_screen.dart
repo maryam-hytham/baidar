@@ -8,6 +8,7 @@ import '../logic/analysis.dart';
 import '../models/models.dart';
 import '../services/db.dart';
 import '../theme.dart';
+import '../widgets/anim.dart';
 import '../widgets/common.dart';
 import 'edit_field_screen.dart';
 import 'shell.dart';
@@ -97,7 +98,7 @@ class FieldInfoBody extends StatelessWidget {
                   bottom: 12,
                   child: Row(
                     children: [
-                      CropAvatar(f.crop, size: 50),
+                      Hero(tag: 'crop-${f.id}', child: CropAvatar(f.crop, size: 50)),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(
@@ -152,13 +153,17 @@ class FieldInfoBody extends StatelessWidget {
                 ],
               ),
               gap12,
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 10,
-                  color: C.oliveSoft,
-                  backgroundColor: C.cropBg,
+              CountUp(
+                value: progress,
+                duration: const Duration(milliseconds: 1200),
+                builder: (context, v) => ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: v,
+                    minHeight: 10,
+                    color: C.oliveSoft,
+                    backgroundColor: C.cropBg,
+                  ),
                 ),
               ),
               gap8,
