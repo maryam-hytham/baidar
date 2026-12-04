@@ -265,21 +265,25 @@ Bottom tabs: **Home · Dashboard · Fields · History**. The top bar has the lan
 - **Home:** what to do today on the selected field, on one phone screen without scrolling. Pull
   down to fetch the newest readings.
   - **Greeting and date**, then one pill per field to switch quickly (and "Add field").
-  - **Field card:** name, crop, soil and area, the season progress (day X of Y, days to harvest)
-    and the device status.
-  - **Attention line:** how many warnings this field has and the most important one; tap it for
-    the notifications page. Green "All good today" when there are none.
-  - **Watering today:** a soil-moisture gauge, the watering level, what to do and the model's
-    confidence. "See why and how much" opens the reasons.
-  - **Listen** (next to the greeting): reads today's watering, fertilizer and alerts aloud in
-    Arabic or English, using the phone's text-to-speech voice.
-  - **Field card** shows a photo of the field's crop.
-  - **Three tiles:** Fertilizer (the product, or "Paused"), the weather (opens the 5-day
-    forecast), and Readings (how many are normal). Readings opens a page with colour-coded tiles, what each out-of-range value
-    means, and the normal-range table.
+  - **Today's tasks first:** one row per job, most urgent first: watering (with the soil moisture),
+    the fertilizer, then every other warning (low nitrogen, heat, device offline…), each with its
+    own icon. Tap a row for the details; tick it when done (saved on the phone for today). "X left"
+    counts what is still open; more than four rows link to the notifications page.
+  - **Field row:** a round picture of the crop, the field's name with a device dot, the **town and
+    region** of its location (for example "Sohar, Shamal al Batinah"), crop · soil · area, and a
+    season ring with the days to harvest. Tap it for **Field info**.
+  - **Listen** (next to the greeting): reads the field and today's tasks aloud in Arabic or
+    English, using the phone's text-to-speech voice.
+  - **Three tiles:** soil moisture with a **7-day line chart** (tap for the Dashboard charts), the
+    weather (opens the 5-day forecast), and Readings (how many are normal). Readings opens a page
+    with colour-coded tiles, what each out-of-range value means, and the normal-range table.
+- **Field info** (from the field row, or a field on the Fields tab): crop photo with the name and
+  place, the season bar from planting to expected harvest, everything the farmer entered (crop,
+  soil, area, planting date, season length, device) with an icon each, and a map of the location.
+  The place name comes from the field's saved coordinates through BigDataCloud's free reverse
+  geocoding (no key), is saved on the phone, and falls back to the coordinates offline.
 - **Look:** cream background (#FEFAE0), a floating bottom bar with 16px rounded corners, the
-  brand name in Poppins, 12px between the top-bar buttons, and a small drawn landscape on the
-  field card.
+  brand name in Poppins, 12px between the top-bar buttons, and crop pictures as the crop icons.
 - **Weather:** today (temperature, rain, sunshine, humidity), the next 5 days with rain amounts and
   temperature bars, the rain warning, and how the weather changes the advice. From Open-Meteo.
 - **Notifications (bell):** every alert for every field, grouped by field, newest warnings marked
@@ -308,13 +312,14 @@ duplicated result cards.
 
 ## Compared with other farm apps
 
-What leading farm apps do well, and where Baidar stands after version 1.5.0:
+What leading farm apps do well, and where Baidar stands after version 1.6.0:
 
 | What farmers get elsewhere | Example apps | Baidar |
 |---|---|---|
-| The day's answer first, in one or two taps | Fasal (UX study), CropX | Home on one screen: watering level, fertilizer, alerts |
+| The day's answer first, in one or two taps | Fasal (UX study), CropX | Home opens on **Today's tasks**, most urgent first, each ticked off when done |
 | Weather forecast for the next days | Plantix (5 days), Fasal | 5-day forecast page from the weather tile, with rain warnings |
-| Moisture status at a glance (refill / optimal / full) | CropX | Moisture gauge with the watering level and what to do |
+| Moisture status at a glance (refill / optimal / full) | CropX | Moisture tile with a 7-day chart and the healthy band |
+| Fields shown by place, with their details | CropX, Agrivi | Town and region of each field, and a Field info page with a map |
 | Alerts when something needs action | Plantix, CropX | Notifications page with a badge, grouped by field |
 | Local languages, and voice for people who prefer listening | Plantix (18 languages), Farmerline (voice) | Arabic and English, and a **Listen** button that reads today's advice aloud |
 | Large, readable text outdoors | Fasal (UX study) | Big headline numbers; small text kept to secondary details |
@@ -375,6 +380,7 @@ lib/
   services/db.dart             Firestore
   services/thingspeak.dart     channel sync
   services/weather.dart        Open-Meteo
+  services/place.dart          town and region of a field (BigDataCloud reverse geocoding)
   screens/                     one file per screen
   widgets/                     shared widgets, readings table
 assets/models/                 exported models (JSON)
@@ -481,6 +487,8 @@ not secrets.
 - **المحاصيل:** 12 محصولاً تدرب عليها النموذجان فقط، وخمسة أنواع تربة.
 - **الطقس:** من Open-Meteo مجاناً. الأمطار وساعات الشمس تدخل في نموذج الري، وهناك تنبيه عند توقع أكثر
   من 25 ملم من الأمطار.
+- **الرئيسية:** تبدأ بـ **مهام اليوم** (الري، السماد، ثم باقي التنبيهات) مع علامة "تمّ" لكل مهمة،
+  ثم صف الحقل باسم المنطقة من موقعه (مثل "صحار، شمال الباطنة")، ثم الرطوبة مع رسم 7 أيام.
 - **الأجهزة:** المسؤول يسجّل رقم الجهاز ورقم قناته في `stations`، والمزارع يمسح رمز QR فقط.
 - **قبل الاستخدام الواسع** (التفاصيل في "Is it ready for farmers?"):
   - سحب القراءات من سيرفر، أي Cloud Function، ويحتاج خطة Blaze.

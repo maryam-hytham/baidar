@@ -10,6 +10,7 @@ import '../logic/analysis.dart';
 import '../logic/ml.dart';
 import '../models/models.dart';
 import '../services/db.dart';
+import '../services/place.dart';
 import '../services/thingspeak.dart';
 import '../services/weather.dart';
 import '../state/app_state.dart';
@@ -419,6 +420,64 @@ String cropPhoto(String crop) => switch (crop) {
   'cotton' => 'assets/photos/cotton.jpg',
   _ => 'assets/photos/greens.jpg',
 };
+
+/// The crop's photo in a circle: the crop "icon" on cards and lists.
+class CropAvatar extends StatelessWidget {
+  const CropAvatar(this.crop, {super.key, this.size = 48, this.ring = Colors.white});
+  final String crop;
+  final double size;
+  final Color ring;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    padding: const EdgeInsets.all(2),
+    decoration: BoxDecoration(color: ring, shape: BoxShape.circle),
+    child: ClipOval(
+      child: Image.asset(
+        cropPhoto(crop),
+        fit: BoxFit.cover,
+        cacheWidth: (size * 3).round(),
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) => Container(color: C.cropBg, child: const Icon(Icons.grass, color: C.cropFg)),
+      ),
+    ),
+  );
+}
+
+/// The field's town and region ("Sohar, Oman"); the coordinates until it is known or when offline.
+class PlaceText extends StatefulWidget {
+  const PlaceText(this.field, {super.key, this.style, this.maxLines = 1});
+  final Field field;
+  final TextStyle? style;
+  final int maxLines;
+  @override
+  State<PlaceText> createState() => _PlaceTextState();
+}
+
+class _PlaceTextState extends State<PlaceText> {
+  Future<String?>? _name;
+  String? _key;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = widget.field;
+    final key = '${f.lat},${f.lng},${context.isAr}';
+    if (key != _key) {
+      _key = key;
+      _name = PlaceService.name(f.lat, f.lng, ar: context.isAr);
+    }
+    return FutureBuilder<String?>(
+      future: _name,
+      builder: (context, snap) => Text(
+        snap.data ?? f.place,
+        maxLines: widget.maxLines,
+        overflow: TextOverflow.ellipsis,
+        style: widget.style,
+      ),
+    );
+  }
+}
 
 /// Rounded photo strip with a soft fade at the bottom.
 class PhotoBanner extends StatelessWidget {

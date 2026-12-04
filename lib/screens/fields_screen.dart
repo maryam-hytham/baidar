@@ -11,6 +11,7 @@ import '../widgets/common.dart';
 import 'add_field_screen.dart';
 import 'detail_common.dart' show showManualEntry;
 import 'edit_field_screen.dart';
+import 'field_info_screen.dart';
 import 'pair_device_screen.dart';
 import 'shell.dart';
 
@@ -107,7 +108,8 @@ class _FieldsScreenState extends State<FieldsScreen> {
                     _FieldCard(
                       field: f,
                       device: devices.where((d) => d.id == f.deviceId).firstOrNull,
-                      onOpen: () => showFieldOnHome(context, f.id),
+                      onOpen: () => _push(FieldInfoScreen(fieldId: f.id)),
+                      onHome: () => showFieldOnHome(context, f.id),
                       onEdit: () => _push(EditFieldScreen(field: f)),
                       onPair: () => _push(PairDeviceScreen(fieldId: f.id)),
                       onUnpair: _unpair,
@@ -133,6 +135,7 @@ class _FieldCard extends StatelessWidget {
     required this.field,
     required this.device,
     required this.onOpen,
+    required this.onHome,
     required this.onEdit,
     required this.onPair,
     required this.onUnpair,
@@ -143,7 +146,7 @@ class _FieldCard extends StatelessWidget {
 
   final Field field;
   final Device? device;
-  final VoidCallback onOpen, onEdit, onPair, onTest, onManual, onDelete;
+  final VoidCallback onOpen, onHome, onEdit, onPair, onTest, onManual, onDelete;
   final ValueChanged<Device> onUnpair;
 
   @override
@@ -164,18 +167,25 @@ class _FieldCard extends StatelessWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 4, 8),
             child: Row(
               children: [
-                const CircleAvatar(
-                  radius: 22,
-                  backgroundColor: C.cropBg,
-                  child: Icon(Icons.grass, color: C.cropFg),
-                ),
+                CropAvatar(f.crop, size: 50, ring: C.cropBg),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(f.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
-                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          const Icon(Icons.location_on_rounded, size: 14, color: C.brown),
+                          const SizedBox(width: 3),
+                          Expanded(
+                            child: PlaceText(
+                              f,
+                              style: const TextStyle(color: C.brown, fontSize: 12.5, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
                       Text(
                         '${context.tr(cropById(f.crop).key)} · ${context.tr(soilById(f.soil).key)} · $area',
                         style: const TextStyle(color: C.muted, fontSize: 13),
@@ -185,11 +195,13 @@ class _FieldCard extends StatelessWidget {
                 ),
                 PopupMenuButton<String>(
                   onSelected: (v) => switch (v) {
+                    'home' => onHome(),
                     'edit' => onEdit(),
                     'manual' => onManual(),
                     _ => onDelete(),
                   },
                   itemBuilder: (_) => [
+                    PopupMenuItem(value: 'home', child: Text(context.tr('open_on_home'))),
                     PopupMenuItem(value: 'edit', child: Text(context.tr('edit_field'))),
                     PopupMenuItem(value: 'manual', child: Text(context.tr('enter_by_hand'))),
                     PopupMenuItem(

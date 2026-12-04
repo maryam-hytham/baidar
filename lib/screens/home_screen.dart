@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/strings.dart';
 import '../logic/alerts.dart';
@@ -16,7 +17,9 @@ import '../widgets/common.dart';
 import '../widgets/reference_table.dart';
 import 'add_field_screen.dart';
 import 'alerts_screen.dart';
+import 'edit_field_screen.dart';
 import 'fertilizer_screen.dart';
+import 'field_info_screen.dart';
 import 'irrigation_screen.dart';
 import 'pair_device_screen.dart';
 import 'shell.dart';
@@ -108,6 +111,7 @@ class HomeContent extends StatelessWidget {
     required this.weather,
     required this.fields,
     required this.devices,
+    this.history,
   });
 
   final Field field;
@@ -116,9 +120,12 @@ class HomeContent extends StatelessWidget {
   final List<Field> fields;
   final List<Device> devices;
 
+  /// The last 7 days of readings (sample data in the preview); null = read them from the database.
+  final List<Reading>? history;
+
   void _push(BuildContext context, Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
 
-  /// Alerts already shown by the watering card and the fertilizer tile are not repeated.
+  /// Alerts already turned into the watering and fertilizer tasks are not repeated.
   static const _shownElsewhere = {
     'al_irr_urgent_t',
     'al_irr_medium_t',
@@ -127,6 +134,96 @@ class HomeContent extends StatelessWidget {
     'al_fert_ready_t',
     'al_fert_locked_t',
   };
+
+  static IconData _iconFor(String titleKey) => switch (titleKey) {
+    final k when k.startsWith('al_low_') => Icons.compost_rounded,
+    'al_heat_t' => Icons.thermostat_rounded,
+    'al_cold_t' => Icons.ac_unit_rounded,
+    'al_humid_t' => Icons.water_rounded,
+    'al_dry_t' => Icons.air_rounded,
+    'al_rain_t' => Icons.umbrella_rounded,
+    'al_old_crop_t' => Icons.edit_note_rounded,
+    'al_no_device_t' => Icons.qr_code_scanner_rounded,
+    _ => Icons.sensors_off_rounded,
+  };
+
+  Widget? _pageFor(AlertTarget t) => switch (t) {
+    AlertTarget.irrigation => IrrigationScreen(fieldId: field.id),
+    AlertTarget.fertilizer => FertilizerScreen(fieldId: field.id),
+    AlertTarget.pair => PairDeviceScreen(fieldId: field.id),
+    AlertTarget.editField => EditFieldScreen(field: field),
+    AlertTarget.none => null,
+  };
+
+  static Map<String, Object?> _plainArgs(BuildContext context, AppAlert a) => {
+    for (final e in a.args.entries)
+      e.key: switch (e.value) {
+        final DateTime t => timeAgo(context, t),
+        final String s when e.key == 'f' => context.tr(s),
+        final v => v,
+      },
+  };
+
+  /// Today's jobs, most urgent first: watering, fertilizer, then every other warning.
+  List<_Task> _tasks(BuildContext context, Analysis? a, List<AppAlert> warnings) {
+    final out = <_Task>[];
+    if (a != null) {
+      final lvl = a.irr.level;
+      out.add(
+        _Task(
+          'irr',
+          lvl == IrrLevel.none ? Icons.water_drop_outlined : Icons.water_drop_rounded,
+          lvl.tone,
+          context.tr('al_irr_${lvl.name}_t', {'m': f0(reading!.moisture)}),
+          context.tr(lvl.whenKey),
+          onTap: () => _push(context, IrrigationScreen(fieldId: field.id)),
+          info: lvl == IrrLevel.none,
+        ),
+      );
+      final fert = a.fert;
+      out.add(
+        fert.locked
+            ? _Task(
+                'fert',
+                Icons.hourglass_bottom_rounded,
+                Tone.warn,
+                context.tr('al_fert_locked_t'),
+                context.tr('water_first'),
+                onTap: () => _push(context, FertilizerScreen(fieldId: field.id)),
+              )
+            : _Task(
+                'fert',
+                Icons.spa_rounded,
+                Tone.good,
+                context.tr('task_fert', {'f': context.tr(fert.bestKey!)}),
+                context.tr(confKey(fert.confidence)),
+                onTap: () => _push(context, FertilizerScreen(fieldId: field.id)),
+              ),
+      );
+    }
+    for (final w in warnings) {
+      final args = _plainArgs(context, w);
+      final page = _pageFor(w.target);
+      out.add(
+        _Task(
+          w.titleKey,
+          _iconFor(w.titleKey),
+          w.tone,
+          context.tr(w.titleKey, args),
+          context.tr(w.bodyKey, args),
+          onTap: page == null ? () => openNotifications(context) : () => _push(context, page),
+        ),
+      );
+    }
+    // Most urgent first; "nothing to do" rows last. Ties keep their order.
+    int rank(_Task t) => t.info ? 9 : (t.tone == Tone.bad ? 0 : (t.tone == Tone.warn ? 1 : 2));
+    final indexed = out.indexed.toList()
+      ..sort((x, y) {
+        final c = rank(x.$2).compareTo(rank(y.$2));
+        return c != 0 ? c : x.$1.compareTo(y.$1);
+      });
+    return [for (final e in indexed) e.$2];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -141,19 +238,12 @@ class HomeContent extends StatelessWidget {
       device,
       weather,
     ).where((x) => x.warning && !_shownElsewhere.contains(x.titleKey)).toList();
+    final tasks = r == null ? const <_Task>[] : _tasks(context, a, warnings);
 
-    // Read-aloud summary of today's advice.
-    final spoken = a == null
-        ? null
-        : [
-            field.name,
-            '${context.tr('today_watering')}: ${context.tr(a.irr.level.key)}. ${context.tr(a.irr.level.whenKey)}',
-            '${context.tr('fertilizer')}: ${a.fert.locked ? context.tr('fert_paused_short') : context.tr(a.fert.bestKey!)}',
-            if (warnings.isNotEmpty)
-              warnings.length == 1 ? context.tr('attention_1') : context.tr('attention_n', {'n': warnings.length}),
-          ].join('. ');
+    // Read-aloud: the field, then today's tasks in order.
+    final spoken = a == null ? null : [field.name, context.tr('today_tasks'), for (final t in tasks) t.title].join('. ');
 
-    // Everything fits one phone screen: greeting, field, alerts line, watering, three tiles.
+    // Order: what to do today first, then which field, then today's numbers. One phone screen.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -163,11 +253,30 @@ class HomeContent extends StatelessWidget {
           _FieldChips(fields: fields, selectedId: field.id, onAdd: () => _push(context, const AddFieldScreen())),
           gap12,
         ],
-        _FieldHero(field: field, device: device, reading: r),
-        gap12,
 
-        // ---------- Alerts summary (full list on the notifications page) ----------
-        if (r != null || hasDevice) ...[_AttentionBanner(warnings: warnings), gap12],
+        if (stale) ...[
+          InfoBanner(
+            context.tr('offline_banner', {'d': fmtDate(context, r.ts), 't': timeAgo(context, r.ts)}),
+            tone: Tone.warn,
+            icon: Icons.cloud_off_outlined,
+          ),
+          gap12,
+        ],
+
+        // ---------- 1. Today's tasks ----------
+        if (tasks.isNotEmpty) ...[
+          _TodayTasks(key: ValueKey(field.id), fieldId: field.id, tasks: tasks),
+          gap12,
+        ],
+
+        // ---------- 2. The field ----------
+        _FieldStrip(
+          field: field,
+          device: device,
+          reading: r,
+          onTap: () => _push(context, FieldInfoScreen(fieldId: field.id)),
+        ),
+        gap12,
 
         // ---------- No data yet ----------
         if (r == null && !hasDevice)
@@ -195,36 +304,24 @@ class HomeContent extends StatelessWidget {
                 : null,
           ),
 
-        if (stale) ...[
-          InfoBanner(
-            context.tr('offline_banner', {'d': fmtDate(context, r.ts), 't': timeAgo(context, r.ts)}),
-            tone: Tone.warn,
-            icon: Icons.cloud_off_outlined,
-          ),
-          gap12,
-        ],
-
-        // ---------- Today ----------
-        if (a != null) ...[
-          _WateringCard(
-            irr: a.irr,
-            reading: r!,
-            dimmed: stale,
-            onTap: () => _push(context, IrrigationScreen(fieldId: field.id)),
-          ),
-          gap12,
+        // ---------- 3. Today's numbers ----------
+        if (r != null)
           IntrinsicHeight(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: _FertilizerTile(
-                    fert: a.fert,
-                    onTap: () => _push(context, FertilizerScreen(fieldId: field.id)),
+                  flex: 5,
+                  child: _MoistureTile(
+                    fieldId: field.id,
+                    reading: r,
+                    history: history,
+                    onTap: () => context.read<AppState>().setTab(1),
                   ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
+                  flex: 4,
                   child: _WeatherTile(
                     weather: weather,
                     reading: r,
@@ -233,6 +330,7 @@ class HomeContent extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
+                  flex: 4,
                   child: _ReadingsTile(
                     reading: r,
                     onTap: () => _push(context, ReadingsScreen(fieldId: field.id)),
@@ -241,8 +339,184 @@ class HomeContent extends StatelessWidget {
               ],
             ),
           ),
-        ],
       ],
+    );
+  }
+}
+
+class _Task {
+  const _Task(this.id, this.icon, this.tone, this.title, this.sub, {this.onTap, this.info = false});
+  final String id;
+  final IconData icon;
+  final Tone tone;
+  final String title;
+  final String? sub;
+  final VoidCallback? onTap;
+
+  /// "Nothing needed" rows: shown with a green tick, nothing to tick off.
+  final bool info;
+}
+
+/// "Today's tasks": one row per job, most urgent first. Tick a job off when it is done
+/// (saved on the phone for today only).
+class _TodayTasks extends StatefulWidget {
+  const _TodayTasks({super.key, required this.fieldId, required this.tasks});
+  final String fieldId;
+  final List<_Task> tasks;
+  @override
+  State<_TodayTasks> createState() => _TodayTasksState();
+}
+
+class _TodayTasksState extends State<_TodayTasks> {
+  static const _max = 4;
+  SharedPreferences? _prefs;
+
+  String _key(_Task t) {
+    final d = DateTime.now();
+    return 'done|${widget.fieldId}|${t.id}|${d.year}-${d.month}-${d.day}';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => _prefs = p);
+    });
+  }
+
+  bool _done(_Task t) => _prefs?.getBool(_key(t)) ?? false;
+
+  void _toggle(_Task t) {
+    final p = _prefs;
+    if (p == null) return;
+    final k = _key(t);
+    setState(() {
+      if (_done(t)) {
+        p.remove(k);
+      } else {
+        p.setBool(k, true);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tasks = widget.tasks;
+    final shown = tasks.take(_max).toList();
+    final extra = tasks.length - shown.length;
+    final todo = tasks.where((t) => !t.info && !_done(t)).length;
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 6, bottom: 4),
+            child: Row(
+              children: [
+                const Icon(Icons.checklist_rounded, size: 20, color: C.olive),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    context.tr('today_tasks'),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                  ),
+                ),
+                StatusChip(
+                  todo == 0 ? context.tr('tasks_all_done') : context.tr('tasks_left', {'x': todo}),
+                  todo == 0 ? Tone.good : Tone.warn,
+                ),
+              ],
+            ),
+          ),
+          for (var i = 0; i < shown.length; i++) ...[
+            if (i > 0) const Divider(height: 1, color: C.line, indent: 44),
+            _TaskRow(task: shown[i], done: _done(shown[i]), rtl: rtl, onToggle: () => _toggle(shown[i])),
+          ],
+          if (extra > 0)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton(
+                onPressed: () => openNotifications(context),
+                style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                child: Text(context.tr('more_x', {'n': extra})),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TaskRow extends StatelessWidget {
+  const _TaskRow({required this.task, required this.done, required this.rtl, required this.onToggle});
+  final _Task task;
+  final bool done, rtl;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = task;
+    final faded = done || t.info;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: t.onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(color: done ? Tone.good.bg : t.tone.bg, borderRadius: BorderRadius.circular(10)),
+              child: Icon(t.icon, size: 19, color: done ? Tone.good.fg : t.tone.fg),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 13.5,
+                      color: faded ? C.muted : C.text,
+                      decoration: done ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                  if (t.sub != null)
+                    Text(
+                      t.sub!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: C.muted, fontSize: 12),
+                    ),
+                ],
+              ),
+            ),
+            if (t.info)
+              Padding(
+                padding: const EdgeInsets.all(10),
+                child: Icon(Icons.check_circle_rounded, color: Tone.good.fg, size: 24),
+              )
+            else
+              IconButton(
+                tooltip: context.tr('mark_done'),
+                onPressed: onToggle,
+                visualDensity: VisualDensity.compact,
+                icon: Icon(
+                  done ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                  color: done ? Tone.good.fg : const Color(0xFFB9B39A),
+                  size: 26,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -374,318 +648,231 @@ class _FieldChips extends StatelessWidget {
   );
 }
 
-/// The selected field over a small drawn landscape: name, crop, season progress, station status.
-class _FieldHero extends StatelessWidget {
-  const _FieldHero({required this.field, required this.device, required this.reading});
+/// The selected field in one row: crop picture, name, town, crop and area, season progress.
+/// Tap for everything entered about the field.
+class _FieldStrip extends StatelessWidget {
+  const _FieldStrip({required this.field, required this.device, required this.reading, required this.onTap});
   final Field field;
   final Device? device;
   final Reading? reading;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final f = field;
     final d = device;
     final (statusKey, dot) = f.deviceId == null
-        ? ('no_device', const Color(0xFFD8D3BC))
-        : ((d?.online ?? false) ? ('device_online', const Color(0xFFB9E07A)) : ('device_offline', C.sand));
+        ? ('no_device', const Color(0xFFB9B39A))
+        : ((d?.online ?? false) ? ('device_online', Tone.good.fg) : ('device_offline', Tone.warn.fg));
     final area = context.tr('dunum_x', {'x': f.area.toStringAsFixed(f.area % 1 == 0 ? 0 : 1)});
     final left = f.seasonDays - f.seasonDay;
-    const soft = Color(0xD9FFFFFF);
-    final radius = BorderRadius.circular(22);
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: radius,
-        gradient: const LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [C.olive, Color(0xFF6B7F45)],
-        ),
-        boxShadow: const [BoxShadow(color: Color(0x33475835), blurRadius: 14, offset: Offset(0, 5))],
-      ),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: DecoratedBox(
-          // The crop's photo, under an olive wash so the white text stays readable.
-          decoration: BoxDecoration(
-            image: DecorationImage(
-              image: AssetImage(cropPhoto(f.crop)),
-              fit: BoxFit.cover,
-              alignment: const Alignment(0, 0.4),
-            ),
-          ),
-          position: DecorationPosition.background,
-          child: DecoratedBox(
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: AlignmentDirectional.centerStart,
-                end: AlignmentDirectional.centerEnd,
-                colors: [Color(0xF2475835), Color(0xCC475835), Color(0x66475835)],
-                stops: [0, 0.55, 1],
-              ),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    f.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: displayStyle(context.isAr, size: 26, color: Colors.white),
-                  ),
-                  Text(
-                    '${context.tr(cropById(f.crop).key)} · ${context.tr(soilById(f.soil).key)} · $area',
-                    style: const TextStyle(color: soft, fontSize: 13),
-                  ),
-                  const SizedBox(height: 12),
-                  FractionallySizedBox(
-                    widthFactor: 0.72,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          children: [
-                            Text(
-                              context.tr('day_x_of_y', {'x': f.seasonDay, 'y': f.seasonDays}),
-                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5),
-                            ),
-                            const Spacer(),
-                            Text(
-                              left <= 0 ? context.tr('harvest_time') : context.tr('days_to_harvest', {'x': left}),
-                              style: const TextStyle(color: soft, fontSize: 11.5),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 5),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: LinearProgressIndicator(
-                            value: (f.seasonDay / f.seasonDays).clamp(0, 1).toDouble(),
-                            minHeight: 6,
-                            color: C.sand,
-                            backgroundColor: Colors.white.withValues(alpha: 0.2),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Icon(Icons.circle, size: 8, color: dot),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          [
-                            context.tr(statusKey),
-                            if (reading != null) context.tr('last_reading_ago', {'t': timeAgo(context, reading!.ts)}),
-                          ].join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
-                        ),
+    final progress = (f.seasonDay / f.seasonDays).clamp(0, 1).toDouble();
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      child: Row(
+        children: [
+          CropAvatar(f.crop, size: 56, ring: C.cropBg),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        f.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                    ),
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message: context.tr(statusKey),
+                      child: Icon(Icons.circle, size: 9, color: dot),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 1),
+                Row(
+                  children: [
+                    const Icon(Icons.location_on_rounded, size: 15, color: C.brown),
+                    const SizedBox(width: 3),
+                    Expanded(
+                      child: PlaceText(f, style: const TextStyle(color: C.brown, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${context.tr(cropById(f.crop).key)} · ${context.tr(soilById(f.soil).key)} · $area',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: C.muted, fontSize: 12.5),
+                ),
+              ],
             ),
           ),
-        ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 62,
+            child: Column(
+              children: [
+                Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Ring(progress, C.olive, size: 44),
+                    Text(
+                      '${(progress * 100).round()}%',
+                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: C.olive),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  left <= 0 ? context.tr('harvest_time') : context.tr('days_to_harvest', {'x': left}),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: const TextStyle(color: C.muted, fontSize: 10.5, height: 1.2),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// One line on Home: how many warnings this field has, tap for the notifications page.
-class _AttentionBanner extends StatelessWidget {
-  const _AttentionBanner({required this.warnings});
-  final List<AppAlert> warnings;
+/// Soil moisture now, with a small 7-day line under it. Tap for all charts.
+class _MoistureTile extends StatefulWidget {
+  const _MoistureTile({required this.fieldId, required this.reading, required this.onTap, this.history});
+  final String fieldId;
+  final Reading reading;
+  final List<Reading>? history;
+  final VoidCallback onTap;
+  @override
+  State<_MoistureTile> createState() => _MoistureTileState();
+}
+
+class _MoistureTileState extends State<_MoistureTile> {
+  late final Stream<List<Reading>>? _week = widget.history != null
+      ? null
+      : Db.readingsSince(widget.fieldId, DateTime.now().subtract(const Duration(days: 7)));
 
   @override
   Widget build(BuildContext context) {
-    final n = warnings.length;
-    final tone = n == 0 ? Tone.good : (warnings.any((w) => w.tone == Tone.bad) ? Tone.bad : Tone.warn);
-    final title = n == 0
-        ? context.tr('all_good_today')
-        : (n == 1 ? context.tr('attention_1') : context.tr('attention_n', {'n': n}));
-    final sub = n == 0
-        ? context.tr('all_good_sub')
-        : context.tr(warnings.first.titleKey, _plainArgs(context, warnings.first));
-    return Material(
-      color: tone.bg,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => openNotifications(context),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 9, 6, 9),
-          child: Row(
+    final r = widget.reading;
+    final (levelKey, tone, _) = moistureLevel(r);
+    Widget body(List<Reading> week) => AppCard(
+      onTap: widget.onTap,
+      padding: const EdgeInsets.fromLTRB(12, 12, 10, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
               Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.75), shape: BoxShape.circle),
-                child: n == 0
-                    ? Icon(Icons.check_rounded, color: tone.fg, size: 20)
-                    : Center(
-                        child: Text(
-                          '$n',
-                          style: TextStyle(color: tone.fg, fontWeight: FontWeight.w800, fontSize: 15),
-                        ),
-                      ),
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(color: C.irrBg, borderRadius: BorderRadius.circular(9)),
+                child: const Icon(Icons.water_drop_rounded, size: 17, color: C.irrFg),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(fontWeight: FontWeight.w800, color: tone.fg, fontSize: 13.5),
-                    ),
-                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
-                  ],
-                ),
-              ),
-              Icon(
-                Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right,
-                color: tone.fg,
+              const Spacer(),
+              Text('${r.moisture.round()}%', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19, color: tone.fg)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            context.tr('moisture_7d'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: C.muted, fontSize: 11.5),
+          ),
+          Text(
+            context.tr(levelKey),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: tone.fg, fontSize: 12.5, fontWeight: FontWeight.w800),
+          ),
+          const Spacer(),
+          SizedBox(
+            height: 30,
+            width: double.infinity,
+            child: CustomPaint(painter: _Sparkline([for (final x in week) x.moisture])),
+          ),
+          const SizedBox(height: 2),
+          Row(
+            children: [
+              const Icon(Icons.show_chart_rounded, size: 13, color: C.irrFg),
+              const SizedBox(width: 3),
+              Text(
+                context.tr('charts_word'),
+                style: const TextStyle(color: C.irrFg, fontSize: 11, fontWeight: FontWeight.w700),
               ),
             ],
           ),
-        ),
+        ],
       ),
     );
+    if (widget.history != null) return body(widget.history!);
+    return StreamBuilder<List<Reading>>(
+      stream: _week,
+      builder: (context, snap) => body(snap.data ?? [r]),
+    );
   }
-
-  static Map<String, Object?> _plainArgs(BuildContext context, AppAlert a) => {
-    for (final e in a.args.entries) e.key: e.value is DateTime ? timeAgo(context, e.value as DateTime) : e.value,
-  };
 }
 
-/// The main card: today's watering need with a soil-moisture gauge.
-class _WateringCard extends StatelessWidget {
-  const _WateringCard({required this.irr, required this.reading, required this.onTap, this.dimmed = false});
-  final IrrResult irr;
-  final Reading reading;
-  final VoidCallback onTap;
-  final bool dimmed;
+/// A tiny line of soil moisture (0–100%) with the healthy 40–60% band behind it.
+class _Sparkline extends CustomPainter {
+  _Sparkline(this.values);
+  final List<double> values;
 
   @override
-  Widget build(BuildContext context) {
-    final tone = irr.level.tone;
-    final m = reading.moisture;
-    final radius = BorderRadius.circular(22);
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    return Opacity(
-      opacity: dimmed ? 0.65 : 1,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [tone.bg, Color.lerp(tone.bg, Colors.white, 0.55)!],
-          ),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: radius,
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(Icons.water_drop_rounded, color: tone.fg, size: 18),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          context.tr('today_watering'),
-                          style: TextStyle(color: tone.fg, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      Text(
-                        context.tr('see_why'),
-                        style: TextStyle(color: tone.fg, fontWeight: FontWeight.w700, fontSize: 13),
-                      ),
-                      Icon(rtl ? Icons.chevron_left : Icons.chevron_right, color: tone.fg, size: 20),
-                    ],
-                  ),
-                  gap8,
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 88,
-                        height: 88,
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            SizedBox.expand(
-                              child: CircularProgressIndicator(
-                                value: (m / 100).clamp(0, 1).toDouble(),
-                                strokeWidth: 9,
-                                strokeCap: StrokeCap.round,
-                                color: tone.fg,
-                                backgroundColor: Colors.white.withValues(alpha: 0.85),
-                              ),
-                            ),
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  '${m.round()}%',
-                                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: tone.fg),
-                                ),
-                                Text(
-                                  context.tr('moisture_word'),
-                                  style: const TextStyle(fontSize: 10.5, color: C.muted),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              context.tr(irr.level.key),
-                              style: displayStyle(context.isAr, size: 27, color: tone.fg),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              context.tr(irr.level.whenKey),
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(height: 1.3, fontSize: 13.5),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              context.tr('model_sure', {'x': (irr.confidence * 100).round()}),
-                              style: const TextStyle(color: C.muted, fontSize: 11.5),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
+  void paint(Canvas canvas, Size size) {
+    double y(double v) => size.height - (v.clamp(0, 100) / 100) * size.height;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTRB(0, y(60), size.width, y(40)), const Radius.circular(3)),
+      Paint()..color = Tone.good.bg,
     );
+    if (values.length < 2) {
+      if (values.isNotEmpty) canvas.drawCircle(Offset(size.width, y(values.first)), 3, Paint()..color = C.irrFg);
+      return;
+    }
+    final step = size.width / (values.length - 1);
+    final line = Path()..moveTo(0, y(values.first));
+    for (var i = 1; i < values.length; i++) {
+      line.lineTo(i * step, y(values[i]));
+    }
+    final fill = Path.from(line)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(
+      fill,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x553C7A8C), Color(0x003C7A8C)],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawPath(
+      line,
+      Paint()
+        ..color = C.irrFg
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawCircle(Offset(size.width, y(values.last)), 3, Paint()..color = C.irrFg);
   }
+
+  @override
+  bool shouldRepaint(_Sparkline old) => old.values != values;
 }
 
 /// Small square card: icon, title, value, one line under it.
@@ -706,26 +893,14 @@ class _Tile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 26,
-                height: 26,
-                decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(8)),
-                child: Icon(icon, size: 15, color: t.fg),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: C.muted, fontSize: 11.5),
-                ),
-              ),
-            ],
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(9)),
+            child: Icon(icon, size: 17, color: t.fg),
           ),
           const SizedBox(height: 6),
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: 11.5)),
           Text(
             value,
             maxLines: 2,
@@ -745,21 +920,6 @@ class _Tile extends StatelessWidget {
       ),
     );
   }
-}
-
-class _FertilizerTile extends StatelessWidget {
-  const _FertilizerTile({required this.fert, required this.onTap});
-  final FertResult fert;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => _Tile(
-    icon: fert.locked ? Icons.lock_outline : Icons.spa_outlined,
-    title: context.tr('fertilizer'),
-    value: fert.locked ? context.tr('fert_paused_short') : context.tr(fert.bestKey!),
-    sub: fert.locked ? context.tr('water_first') : context.tr(confKey(fert.confidence)),
-    tone: fert.locked ? Tone.warn : Tone.good,
-    onTap: onTap,
-  );
 }
 
 class _WeatherTile extends StatelessWidget {
