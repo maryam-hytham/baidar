@@ -407,19 +407,83 @@ class ReadingsGrid extends StatelessWidget {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Photos (free Unsplash photos in assets/photos, credits in README)
+// ---------------------------------------------------------------------------
+
+/// A photo for each trained crop (similar crops share one).
+String cropPhoto(String crop) => switch (crop) {
+  'wheat' || 'barley' || 'millets' => 'assets/photos/wheat.jpg',
+  'maize' || 'sugarcane' => 'assets/photos/maize.jpg',
+  'rice' => 'assets/photos/rice.jpg',
+  'cotton' => 'assets/photos/cotton.jpg',
+  _ => 'assets/photos/greens.jpg',
+};
+
+/// Rounded photo strip with a soft fade at the bottom.
+class PhotoBanner extends StatelessWidget {
+  const PhotoBanner(this.asset, {super.key, this.height = 130, this.alignment = Alignment.center});
+  final String asset;
+  final double height;
+  final Alignment alignment;
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(20),
+    child: Container(
+      height: height,
+      color: const Color(0xFFE6E2C8),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            asset,
+            fit: BoxFit.cover,
+            alignment: alignment,
+            excludeFromSemantics: true,
+            // Fade in once loaded, over a soft placeholder colour.
+            frameBuilder: (context, child, frame, sync) => sync
+                ? child
+                : AnimatedOpacity(
+                    opacity: frame == null ? 0 : 1,
+                    duration: const Duration(milliseconds: 350),
+                    child: child,
+                  ),
+          ),
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x00000000), Color(0x33000000)],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key, required this.icon, required this.title, this.body, this.action});
+  const EmptyState({super.key, required this.icon, required this.title, this.body, this.action, this.photo});
   final IconData icon;
   final String title;
   final String? body;
   final Widget? action;
+
+  /// Optional photo above the text (instead of the icon).
+  final String? photo;
   @override
   Widget build(BuildContext context) => AppCard(
-    dashed: true,
-    padding: const EdgeInsets.all(20),
+    dashed: photo == null,
+    padding: photo == null ? const EdgeInsets.all(20) : const EdgeInsets.fromLTRB(12, 12, 12, 20),
     child: Column(
       children: [
-        Icon(icon, size: 36, color: C.oliveSoft),
+        if (photo != null) ...[
+          PhotoBanner(photo!, height: 150),
+          const SizedBox(height: 6),
+        ] else
+          Icon(icon, size: 36, color: C.oliveSoft),
         const SizedBox(height: 10),
         Text(
           title,

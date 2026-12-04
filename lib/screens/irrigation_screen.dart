@@ -15,6 +15,7 @@ class IrrigationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DetailScaffold(
     fieldId: fieldId,
+    photo: 'assets/photos/irrigation.jpg',
     title1: context.tr('irrigation'),
     builder: (context, f, r, w) {
       final irr = analyzeIrrigation(f, r, w);

@@ -271,12 +271,17 @@ Bottom tabs: **Home · Dashboard · Fields · History**. The top bar has the lan
     the notifications page. Green "All good today" when there are none.
   - **Watering today:** a soil-moisture gauge, the watering level, what to do and the model's
     confidence. "See why and how much" opens the reasons.
-  - **Three tiles:** Fertilizer (the product, or "Paused"), the weather, and Readings (how many
-    are normal). Readings opens a page with colour-coded tiles, what each out-of-range value
+  - **Listen** (next to the greeting): reads today's watering, fertilizer and alerts aloud in
+    Arabic or English, using the phone's text-to-speech voice.
+  - **Field card** shows a photo of the field's crop.
+  - **Three tiles:** Fertilizer (the product, or "Paused"), the weather (opens the 5-day
+    forecast), and Readings (how many are normal). Readings opens a page with colour-coded tiles, what each out-of-range value
     means, and the normal-range table.
 - **Look:** cream background (#FEFAE0), a floating bottom bar with 16px rounded corners, the
   brand name in Poppins, 12px between the top-bar buttons, and a small drawn landscape on the
   field card.
+- **Weather:** today (temperature, rain, sunshine, humidity), the next 5 days with rain amounts and
+  temperature bars, the rain warning, and how the weather changes the advice. From Open-Meteo.
 - **Notifications (bell):** every alert for every field, grouped by field, newest warnings marked
   "New". Filters: All · Need action · Advice. Tap an alert for its details page. Opening the page
   marks the warnings as seen; the same warning counts as new again the next day.
@@ -300,6 +305,46 @@ that only said "Coming soon", the notification switches (no push notifications e
 duplicated result cards.
 
 ---
+
+## Compared with other farm apps
+
+What leading farm apps do well, and where Baidar stands after version 1.5.0:
+
+| What farmers get elsewhere | Example apps | Baidar |
+|---|---|---|
+| The day's answer first, in one or two taps | Fasal (UX study), CropX | Home on one screen: watering level, fertilizer, alerts |
+| Weather forecast for the next days | Plantix (5 days), Fasal | 5-day forecast page from the weather tile, with rain warnings |
+| Moisture status at a glance (refill / optimal / full) | CropX | Moisture gauge with the watering level and what to do |
+| Alerts when something needs action | Plantix, CropX | Notifications page with a badge, grouped by field |
+| Local languages, and voice for people who prefer listening | Plantix (18 languages), Farmerline (voice) | Arabic and English, and a **Listen** button that reads today's advice aloud |
+| Large, readable text outdoors | Fasal (UX study) | Big headline numbers; small text kept to secondary details |
+| Photos that make screens recognisable | Most consumer farm apps | A photo of the field's crop on the field card, and photos on sign-in, irrigation, fertilizer and empty pages |
+| Disease diagnosis from a photo | Plantix, Agrio | Not yet (no model) |
+| Market prices, community forum | Plantix, agritech dashboards | Not yet |
+| Fully offline use | Agrivi, FarmRaise | Partly: the phone app shows the last saved data offline |
+
+Sources: [Plantix (FAO Agritech Observatory)](https://agritechobservatory.review.fao.org/en/plantix-crop-doctor),
+[Plantix in Uganda (Monitor)](https://monitor.co.ug/uganda/magazines/farming/plantix-the-agronomist-mobile-app-changing-farmers-fortunes-4354932),
+[Fasal UX case study](https://medium.com/fasalapp/helping-horticulture-farmers-to-analyze-farm-data-and-take-better-decisions-a-ux-case-study-e69b2a35b72a),
+[CropX product brochure](https://cropx.com/wp-content/uploads/2023/02/CropX-System-Product-Brochure_Email-4.pdf),
+[GSMA AgriTech UX Design Guidebook](https://www.gsma.com/solutions-and-impact/connectivity-for-good/mobile-for-development/gsma_resources/agritech-ux-design-guidebook/),
+[Farmerline (GSMA)](https://www.gsma.com/solutions-and-impact/connectivity-for-good/mobile-for-development/mobile-for-development-2/agronomic-advisory-enhanced-by-ai-insights-from-farmerline/).
+
+## Photos
+
+Free photos from [Unsplash](https://unsplash.com/license) (Unsplash License: free to use, no permission
+needed), in `assets/photos/`, 900 px wide:
+
+| File | Used for | Photographer |
+|---|---|---|
+| wheat.jpg | Wheat, barley, millets | [Melissa Askew](https://unsplash.com/photos/wheat-field-y4xZxzN754M) |
+| maize.jpg | Maize, sugarcane | [Nadine Redlich](https://unsplash.com/photos/corn-fields-during-golden-hour-SEF34uHb1jE) |
+| rice.jpg | Rice | [Declan Sun](https://unsplash.com/photos/golden-rice-stalks-in-green-field-wnIeCBJfUYM) |
+| cotton.jpg | Cotton | [Trisha Downing](https://unsplash.com/photos/field-of-cotton-trees-pyud8ZaVq4I) |
+| greens.jpg | Soybean, pulses, groundnut, oil seeds, tobacco | [Mihajlo Sivč](https://unsplash.com/photos/rows-of-green-crops-stretch-towards-a-clear-blue-sky-jUM_LTQfLY4) |
+| farm.jpg | Sign-in and sign-up | [Ivan Bandura](https://unsplash.com/photos/aerial-view-of-green-field-gkzByAvMki8) |
+| irrigation.jpg | Irrigation page | [Bernd Dittrich](https://unsplash.com/photos/a-field-is-being-irrigated-with-sprinklers-sktVzTJcGAs) |
+| sprout.jpg | Fertilizer page, "add your first field" | [Roman Synkevych](https://unsplash.com/photos/green-plant-sprouting-at-daytime-fjj7lVpCxRE) |
 
 ## Data model (Firestore)
 

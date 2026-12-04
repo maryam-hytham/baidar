@@ -16,6 +16,7 @@ class FertilizerScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => DetailScaffold(
     fieldId: fieldId,
+    photo: 'assets/photos/sprout.jpg',
     title1: context.tr('fertilizer'),
     builder: (context, f, r, w) {
       final a = analyze(f, r, w);

@@ -8,6 +8,7 @@ import '../logic/analysis.dart';
 import '../logic/reference.dart';
 import '../models/models.dart';
 import '../services/db.dart';
+import '../services/speech.dart';
 import '../services/thingspeak.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -19,6 +20,7 @@ import 'fertilizer_screen.dart';
 import 'irrigation_screen.dart';
 import 'pair_device_screen.dart';
 import 'shell.dart';
+import 'weather_screen.dart';
 
 /// Home: what the farmer should do today on the selected field.
 class HomeScreen extends StatefulWidget {
@@ -66,6 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 20),
                       EmptyState(
                         icon: Icons.add_location_alt_outlined,
+                        photo: 'assets/photos/sprout.jpg',
                         title: context.tr('no_fields_title'),
                         body: context.tr('no_fields_sub'),
                         action: FilledButton.icon(
@@ -139,11 +142,22 @@ class HomeContent extends StatelessWidget {
       weather,
     ).where((x) => x.warning && !_shownElsewhere.contains(x.titleKey)).toList();
 
+    // Read-aloud summary of today's advice.
+    final spoken = a == null
+        ? null
+        : [
+            field.name,
+            '${context.tr('today_watering')}: ${context.tr(a.irr.level.key)}. ${context.tr(a.irr.level.whenKey)}',
+            '${context.tr('fertilizer')}: ${a.fert.locked ? context.tr('fert_paused_short') : context.tr(a.fert.bestKey!)}',
+            if (warnings.isNotEmpty)
+              warnings.length == 1 ? context.tr('attention_1') : context.tr('attention_n', {'n': warnings.length}),
+          ].join('. ');
+
     // Everything fits one phone screen: greeting, field, alerts line, watering, three tiles.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Greeting(),
+        _Greeting(speech: spoken),
         gap12,
         if (fields.length > 1) ...[
           _FieldChips(fields: fields, selectedId: field.id, onAdd: () => _push(context, const AddFieldScreen())),
@@ -211,7 +225,11 @@ class HomeContent extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: _WeatherTile(weather: weather, reading: r),
+                  child: _WeatherTile(
+                    weather: weather,
+                    reading: r,
+                    onTap: () => _push(context, WeatherScreen(fieldId: field.id)),
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -231,7 +249,10 @@ class HomeContent extends StatelessWidget {
 
 /// Today's date, then "Good morning".
 class _Greeting extends StatelessWidget {
-  const _Greeting();
+  const _Greeting({this.speech});
+
+  /// Today's advice as one paragraph to read aloud; null hides the button.
+  final String? speech;
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
@@ -240,17 +261,90 @@ class _Greeting extends StatelessWidget {
         : now.hour < 18
         ? 'good_afternoon'
         : 'good_evening';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Text(
-          DateFormat(context.isAr ? 'EEEE، d MMMM' : 'EEEE, d MMMM', context.isAr ? 'ar' : 'en').format(now),
-          style: const TextStyle(color: C.muted, fontWeight: FontWeight.w600, fontSize: 13),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                DateFormat(context.isAr ? 'EEEE، d MMMM' : 'EEEE, d MMMM', context.isAr ? 'ar' : 'en').format(now),
+                style: const TextStyle(color: C.muted, fontWeight: FontWeight.w600, fontSize: 13),
+              ),
+              Text(context.tr(key), style: displayStyle(context.isAr, size: 28, color: C.brown)),
+            ],
+          ),
         ),
-        Text(context.tr(key), style: displayStyle(context.isAr, size: 28, color: C.brown)),
+        if (speech != null) _ListenButton(text: speech!),
       ],
     );
   }
+}
+
+/// "Listen": reads today's advice aloud; tap again to stop.
+class _ListenButton extends StatefulWidget {
+  const _ListenButton({required this.text});
+  final String text;
+  @override
+  State<_ListenButton> createState() => _ListenButtonState();
+}
+
+class _ListenButtonState extends State<_ListenButton> {
+  bool _on = false;
+
+  Future<void> _toggle() async {
+    if (_on) {
+      await Speech.stop();
+      if (mounted) setState(() => _on = false);
+      return;
+    }
+    setState(() => _on = true);
+    final ok = await Speech.say(widget.text, ar: context.isAr);
+    if (!mounted) return;
+    if (!ok) {
+      setState(() => _on = false);
+      toast(context, context.tr('no_voice'));
+    } else {
+      // Reset the button after a reasonable reading time.
+      Future<void>.delayed(Duration(milliseconds: 400 + widget.text.length * 75), () {
+        if (mounted) setState(() => _on = false);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    Speech.stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Material(
+      color: _on ? C.olive : Colors.white,
+      shape: StadiumBorder(side: BorderSide(color: _on ? C.olive : C.line)),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: _toggle,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(_on ? Icons.stop_rounded : Icons.volume_up_rounded, size: 18, color: _on ? Colors.white : C.olive),
+              const SizedBox(width: 6),
+              Text(
+                context.tr(_on ? 'stop_word' : 'listen_word'),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _on ? Colors.white : C.olive),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// One pill per field to switch quickly, plus "add".
@@ -310,126 +404,99 @@ class _FieldHero extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: CustomPaint(
-          painter: _FieldScenePainter(rtl: Directionality.of(context) == TextDirection.rtl),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  f.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: displayStyle(context.isAr, size: 26, color: Colors.white),
-                ),
-                Text(
-                  '${context.tr(cropById(f.crop).key)} · ${context.tr(soilById(f.soil).key)} · $area',
-                  style: const TextStyle(color: soft, fontSize: 13),
-                ),
-                const SizedBox(height: 12),
-                FractionallySizedBox(
-                  widthFactor: 0.72,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: DecoratedBox(
+          // The crop's photo, under an olive wash so the white text stays readable.
+          decoration: BoxDecoration(
+            image: DecorationImage(
+              image: AssetImage(cropPhoto(f.crop)),
+              fit: BoxFit.cover,
+              alignment: const Alignment(0, 0.4),
+            ),
+          ),
+          position: DecorationPosition.background,
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: AlignmentDirectional.centerStart,
+                end: AlignmentDirectional.centerEnd,
+                colors: [Color(0xF2475835), Color(0xCC475835), Color(0x66475835)],
+                stops: [0, 0.55, 1],
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    f.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: displayStyle(context.isAr, size: 26, color: Colors.white),
+                  ),
+                  Text(
+                    '${context.tr(cropById(f.crop).key)} · ${context.tr(soilById(f.soil).key)} · $area',
+                    style: const TextStyle(color: soft, fontSize: 13),
+                  ),
+                  const SizedBox(height: 12),
+                  FractionallySizedBox(
+                    widthFactor: 0.72,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              context.tr('day_x_of_y', {'x': f.seasonDay, 'y': f.seasonDays}),
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5),
+                            ),
+                            const Spacer(),
+                            Text(
+                              left <= 0 ? context.tr('harvest_time') : context.tr('days_to_harvest', {'x': left}),
+                              style: const TextStyle(color: soft, fontSize: 11.5),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: LinearProgressIndicator(
+                            value: (f.seasonDay / f.seasonDays).clamp(0, 1).toDouble(),
+                            minHeight: 6,
+                            color: C.sand,
+                            backgroundColor: Colors.white.withValues(alpha: 0.2),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          Text(
-                            context.tr('day_x_of_y', {'x': f.seasonDay, 'y': f.seasonDays}),
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5),
-                          ),
-                          const Spacer(),
-                          Text(
-                            left <= 0 ? context.tr('harvest_time') : context.tr('days_to_harvest', {'x': left}),
-                            style: const TextStyle(color: soft, fontSize: 11.5),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: LinearProgressIndicator(
-                          value: (f.seasonDay / f.seasonDays).clamp(0, 1).toDouble(),
-                          minHeight: 6,
-                          color: C.sand,
-                          backgroundColor: Colors.white.withValues(alpha: 0.2),
+                      Icon(Icons.circle, size: 8, color: dot),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          [
+                            context.tr(statusKey),
+                            if (reading != null) context.tr('last_reading_ago', {'t': timeAgo(context, reading!.ts)}),
+                          ].join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
                         ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Icon(Icons.circle, size: 8, color: dot),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        [
-                          context.tr(statusKey),
-                          if (reading != null) context.tr('last_reading_ago', {'t': timeAgo(context, reading!.ts)}),
-                        ].join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
-}
-
-/// A quiet drawn scene in the field card's corner: sun, rolling hills and crop rows.
-class _FieldScenePainter extends CustomPainter {
-  _FieldScenePainter({required this.rtl});
-  final bool rtl;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (rtl) {
-      // Keep the scene on the "end" side in Arabic too.
-      canvas.translate(size.width, 0);
-      canvas.scale(-1, 1);
-    }
-    final w = size.width, h = size.height;
-    // Sun
-    canvas.drawCircle(Offset(w - 52, h * 0.30), 20, Paint()..color = C.sand.withValues(alpha: 0.85));
-    canvas.drawCircle(Offset(w - 52, h * 0.30), 30, Paint()..color = C.sand.withValues(alpha: 0.18));
-    // Back hill
-    final back = Path()
-      ..moveTo(w * 0.45, h)
-      ..quadraticBezierTo(w * 0.70, h * 0.42, w, h * 0.55)
-      ..lineTo(w, h)
-      ..close();
-    canvas.drawPath(back, Paint()..color = Colors.white.withValues(alpha: 0.08));
-    // Front hill
-    final front = Path()
-      ..moveTo(w * 0.58, h)
-      ..quadraticBezierTo(w * 0.82, h * 0.60, w, h * 0.70)
-      ..lineTo(w, h)
-      ..close();
-    canvas.drawPath(front, Paint()..color = C.oliveSoft.withValues(alpha: 0.45));
-    // Crop rows on the front hill
-    final rows = Paint()
-      ..color = Colors.white.withValues(alpha: 0.22)
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < 5; i++) {
-      final x = w * 0.76 + i * 14;
-      canvas.drawLine(Offset(x, h - 4), Offset(x + 10, h * 0.80 + i * 2), rows);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_FieldScenePainter old) => old.rtl != rtl;
 }
 
 /// One line on Home: how many warnings this field has, tap for the notifications page.
@@ -696,9 +763,10 @@ class _FertilizerTile extends StatelessWidget {
 }
 
 class _WeatherTile extends StatelessWidget {
-  const _WeatherTile({required this.weather, required this.reading});
+  const _WeatherTile({required this.weather, required this.reading, this.onTap});
   final Weather? weather;
   final Reading reading;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
     final w = weather;
@@ -711,6 +779,7 @@ class _WeatherTile extends StatelessWidget {
           : '${w.tMax.round()}° / ${w.tMin.round()}°',
       sub: w == null ? context.tr('from_station') : context.tr('rain_mm', {'r': f1(w.rainToday)}),
       tone: Tone.ok,
+      onTap: onTap,
     );
   }
 }

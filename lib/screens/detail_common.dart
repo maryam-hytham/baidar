@@ -11,9 +11,19 @@ typedef DetailBuilder = List<Widget> Function(BuildContext context, Field field,
 
 /// Frame for Soil / Crop / Fertilizer / Irrigation pages.
 class DetailScaffold extends StatelessWidget {
-  const DetailScaffold({super.key, required this.fieldId, required this.title1, this.title2, required this.builder});
+  const DetailScaffold({
+    super.key,
+    required this.fieldId,
+    required this.title1,
+    this.title2,
+    required this.builder,
+    this.photo,
+  });
   final String fieldId, title1;
   final String? title2;
+
+  /// Optional photo strip under the title.
+  final String? photo;
   final DetailBuilder builder;
 
   @override
@@ -23,6 +33,7 @@ class DetailScaffold extends StatelessWidget {
       children: [
         DisplayTitle(title1, title2),
         gap12,
+        if (photo != null) ...[PhotoBanner(photo!, height: 110), gap12],
         FieldScope(
           fieldId: fieldId,
           builder: (context, f, r, w) => r == null

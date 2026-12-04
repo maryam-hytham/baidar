@@ -19,9 +19,9 @@ class WeatherService {
       final uri = Uri.https('api.open-meteo.com', '/v1/forecast', {
         'latitude': lat.toStringAsFixed(3),
         'longitude': lng.toStringAsFixed(3),
-        'daily': 'temperature_2m_max,temperature_2m_min,precipitation_sum,sunshine_duration',
+        'daily': 'temperature_2m_max,temperature_2m_min,precipitation_sum,sunshine_duration,weather_code,precipitation_probability_max',
         'current': 'relative_humidity_2m',
-        'forecast_days': '4',
+        'forecast_days': '5',
         'timezone': 'auto',
       });
       final res = await http.get(uri).timeout(const Duration(seconds: 8));
@@ -35,11 +35,24 @@ class WeatherService {
         tMax: tMax.first,
         humidity: ((j['current'] as Map?)?['relative_humidity_2m'] as num?)?.toDouble() ?? 50,
         rainToday: rain.first,
-        rain3d: rain.skip(1).take(3).fold(0.0, (a, b) => a + b),
+        rain3d: rain.skip(1).take(3).fold(0.0, (a, b) => a + b), // the next 3 days only
         rain48h: rain.take(2).fold(0.0, (a, b) => a + b),
         // sunshine_duration is in seconds
         sunHours: daily['sunshine_duration'] is List ? nums('sunshine_duration').first / 3600 : null,
         at: DateTime.now(),
+        days: [
+          for (var i = 0; i < tMax.length; i++)
+            DayForecast(
+              date: DateTime.tryParse('${(daily['time'] as List)[i]}') ?? DateTime.now().add(Duration(days: i)),
+              tMin: tMin[i],
+              tMax: tMax[i],
+              rain: rain[i],
+              rainChance: daily['precipitation_probability_max'] is List
+                  ? ((daily['precipitation_probability_max'] as List)[i] as num?)?.round()
+                  : null,
+              code: daily['weather_code'] is List ? (((daily['weather_code'] as List)[i] as num?)?.toInt() ?? 0) : 0,
+            ),
+        ],
       );
       _cache[key] = (DateTime.now(), w);
       return w;

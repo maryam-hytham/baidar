@@ -228,6 +228,7 @@ class Weather {
     this.sunHours,
     this.rain48h = 0,
     this.at,
+    this.days = const [],
   });
 
   /// °C, %, mm. [rain3d] = next 3 days after today; [rain48h] = today + tomorrow.
@@ -238,5 +239,24 @@ class Weather {
 
   /// When this forecast was fetched.
   final DateTime? at;
+
+  /// Today and the next days (for the forecast page).
+  final List<DayForecast> days;
   double get tMean => (tMin + tMax) / 2;
+}
+
+/// One day of the forecast. [code] is the WMO weather code from Open-Meteo.
+class DayForecast {
+  const DayForecast({
+    required this.date,
+    required this.tMin,
+    required this.tMax,
+    required this.rain,
+    this.rainChance,
+    required this.code,
+  });
+  final DateTime date;
+  final double tMin, tMax, rain;
+  final int? rainChance;
+  final int code;
 }

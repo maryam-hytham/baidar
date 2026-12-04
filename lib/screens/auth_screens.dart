@@ -58,8 +58,10 @@ class _AuthFrame extends StatelessWidget {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 16),
               children: [
+                const PhotoBanner('assets/photos/farm.jpg', height: 140),
+                const SizedBox(height: 22),
                 DisplayTitle(title1, title2, 44),
                 gap8,
                 Text(sub, style: const TextStyle(color: C.muted)),
