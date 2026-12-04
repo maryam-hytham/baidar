@@ -10,7 +10,7 @@ readings into simple, explained advice on **fertilizer** and **irrigation**, in 
   and what a low or high value means.
 - Field stations send data through **ThingSpeak**; the farmer only scans the device's QR code.
 - **Live weather** (Open-Meteo, free, no key) feeds rainfall and sunshine into the irrigation model.
-- Warnings and today's advice on Home; a Dashboard with charts; a History log.
+- Warnings and today's advice on Home; a Dashboard with charts; past seasons on each field.
 
 > Soil Health and Crop Recommendation are in the design but their models are not added yet; their
 > screens show "Coming soon".
@@ -47,7 +47,7 @@ flowchart LR
   A -- saves readings + results --> F[(Firestore: users/…)]
   W[Open-Meteo weather] --> A
   A --> M{{Models on the phone<br/>XGBoost · LightGBM}}
-  M --> UI[Home · Dashboard · Fertilizer · Irrigation · History]
+  M --> UI[Home · Dashboard · Fertilizer · Irrigation · Fields]
 ```
 
 1. The field station posts a reading to its ThingSpeak channel: fields 1–8 = pH, EC, N, P, K,
@@ -55,8 +55,8 @@ flowchart LR
 2. While the app is open, it checks the channel **when a field is opened and every minute**. New
    entries are saved to Firestore (one document per entry, so nothing is saved twice). On the
    first connection it imports the last 100 entries, so the Dashboard has history straight away.
-3. For each reading the app runs both models (with today's weather for recent readings), logs the
-   results to History, and updates Home, the Dashboard and the alerts.
+3. For each reading the app runs both models (with today's weather for recent readings) and
+   updates Home, the Dashboard and the alerts. Results are worked out when shown, not stored.
 
 ---
 
@@ -259,7 +259,7 @@ Model results on example readings (`scenarios_test.dart`):
 
 ## Screens
 
-Bottom tabs: **Home · Dashboard · Fields · History**. The top bar has the language button, the
+Bottom tabs: **Home · Dashboard · Fields**. The top bar has the language button, the
 **notifications bell** (with the number of new warnings) and **Settings** (gear).
 
 - **Home:** what to do today on the selected field, on one phone screen without scrolling. Pull
@@ -287,7 +287,8 @@ Bottom tabs: **Home · Dashboard · Fields · History**. The top bar has the lan
   soil, area, planting date, device) with an icon each, and a map of the location.
 - **I harvested / change crop** (Field info, or the field's menu on Fields): the farmer says when
   they harvest. They pick the new crop (with its picture) and the planting date; the field starts a
-  new season and the harvest is logged in History ("Harvest · Wheat, then planted Maize"). There
+  new season and the old crop is listed under **Past seasons** on Field info ("Wheat · Harvested 4
+  December 2026"). There
   is no harvest countdown: crops and seasons vary too much to guess the date.
   The place name comes from the field's saved coordinates through BigDataCloud's free reverse
   geocoding (no key), is saved on the phone, and falls back to the coordinates offline.
@@ -309,7 +310,6 @@ Bottom tabs: **Home · Dashboard · Fields · History**. The top bar has the lan
   - Why it was chosen.
   - The readings table and today's weather.
   - The model, its accuracy and where each input came from.
-- **History:** every result with its model version, filters, and CSV export.
 - **Settings:** language, account, **About the models** (accuracy and limits), **Privacy and
   security** with **Delete my account**, help, feedback.
 
@@ -367,7 +367,7 @@ needed), in `assets/photos/`, 900 px wide:
 | `users/{uid}` | name, email, notification switches |
 | `users/{uid}/fields/{fieldId}` | name, lat/lng, area (dunum), crop, soil, season start/length, `deviceId` |
 | `users/{uid}/fields/{fieldId}/readings/{id}` | `ts, ph, ec, n, p, k, moisture, om, temp, humidity, source` (`ts_<entry>` ids for ThingSpeak) |
-| `users/{uid}/history/{id}` | `fieldId, fieldName, type (fertilizer/irrigation), resultKey, model, ts` |
+| `users/{uid}/history/{id}` | Harvests: `fieldId, fieldName, type ('harvest'), resultKey (old crop), model (new crop), ts`. Older app versions also logged one fertilizer and one irrigation result per reading here; the app no longer writes or shows those. |
 | `devices/{deviceId}` | `ownerId, name, fieldId, lastSeen, channelId, readKey` (one owner per device) |
 | `stations/{deviceId}` | admin registry: `channelId`, `readKey` (read-only for the app) |
 | `feedback/{id}` | feedback from Settings |
@@ -479,7 +479,6 @@ not secrets.
   - Pair accepts a typed ID.
   - The readings table and its explanations are on every result.
   - Warnings and advice moved to Home, and a Dashboard tab was added.
-  - History has filters and CSV export.
 
 ---
 
@@ -499,7 +498,8 @@ not secrets.
 - **الرئيسية:** مشهد مزرعة مرسوم ومتحرك حسب الوقت والطقس، ثم **تنبيهات اليوم** (الري، السماد، ثم الباقي) وكل تنبيه فيه "ليش؟" يفتح السبب،
   ثم صف الحقل باسم المنطقة من موقعه (مثل "صحار، شمال الباطنة") وعدد الأيام من الزراعة، ثم الرطوبة مع رسم 7 أيام.
 - **الحصاد:** ما في عدّ تنازلي للحصاد. المزارع يضغط "حصدت / غيّرت المحصول"، يختار المحصول الجديد وتاريخ
-  الزراعة، ويبدأ موسم جديد ويُسجَّل الحصاد في السجل.
+  الزراعة، ويبدأ موسم جديد ويظهر المحصول القديم في "المواسم السابقة" داخل معلومات الحقل. ألغيت صفحة السجل لأنها كانت
+  تكرر نتيجة كل قراءة بدون فائدة للمزارع، والرسوم في "المتابعة" تعرض التغيّر مع الوقت.
 - **الأجهزة:** المسؤول يسجّل رقم الجهاز ورقم قناته في `stations`، والمزارع يمسح رمز QR فقط.
 - **قبل الاستخدام الواسع** (التفاصيل في "Is it ready for farmers?"):
   - سحب القراءات من سيرفر، أي Cloud Function، ويحتاج خطة Blaze.

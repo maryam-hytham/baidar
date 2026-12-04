@@ -49,9 +49,12 @@ class _FieldInfoScreenState extends State<FieldInfoScreen> {
 
 /// The field info page's content (also used by the sample-data preview).
 class FieldInfoBody extends StatelessWidget {
-  const FieldInfoBody({super.key, required this.field, required this.device, this.showMap = true});
+  const FieldInfoBody({super.key, required this.field, required this.device, this.showMap = true, this.pastSeasons});
   final Field field;
   final Device? device;
+
+  /// Harvests to list (sample data in the preview); null = read them from the database.
+  final List<HistoryEntry>? pastSeasons;
 
   /// The map needs map tiles from the internet; the preview can turn it off.
   final bool showMap;
@@ -175,6 +178,15 @@ class FieldInfoBody extends StatelessWidget {
           ),
         ),
         gap12,
+
+        // ---------- Past seasons (from "I harvested") ----------
+        if (pastSeasons != null)
+          _PastSeasons(pastSeasons!)
+        else
+          StreamBuilder<List<HistoryEntry>>(
+            stream: Db.harvests(f.id),
+            builder: (context, snap) => _PastSeasons(snap.data ?? const []),
+          ),
 
         // ---------- What the farmer entered ----------
         AppCard(
@@ -305,6 +317,37 @@ class FieldInfoBody extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// What was grown on this field before, newest first. Hidden until the first harvest.
+class _PastSeasons extends StatelessWidget {
+  const _PastSeasons(this.items);
+  final List<HistoryEntry> items;
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    final date = DateFormat('d MMMM y', context.isAr ? 'ar' : 'en');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: AppCard(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(context.tr('past_seasons'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            gap8,
+            for (var i = 0; i < items.length; i++)
+              _InfoRow(
+                leading: CropAvatar(items[i].resultKey.replaceFirst('crop_', ''), size: 36, ring: C.cropBg),
+                label: context.tr(items[i].resultKey),
+                value: context.tr('harvested_on', {'d': date.format(items[i].ts)}),
+                last: i == items.length - 1,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

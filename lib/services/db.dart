@@ -1,10 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart' hide Field;
 import 'package:firebase_auth/firebase_auth.dart';
 
-import '../logic/analysis.dart';
 import '../models/models.dart';
-import '../logic/ml.dart';
-import 'weather.dart';
 
 class DeviceTakenException implements Exception {}
 
@@ -15,7 +12,7 @@ class DeviceUnknownException implements Exception {}
 ///   users/{uid}                                   profile + notification prefs
 ///   users/{uid}/fields/{fieldId}                  fields
 ///   users/{uid}/fields/{fieldId}/readings/{id}    sensor / manual readings
-///   users/{uid}/history/{id}                      results log
+///   users/{uid}/history/{id}                      harvests (past seasons)
 ///   devices/{deviceId}                            global, ownerId = uid (one owner per device)
 ///   stations/{deviceId}                           admin-only registry: device ID -> data source (ThingSpeak channel)
 ///   feedback/{id}                                 user feedback
@@ -113,6 +110,13 @@ class Db {
         batch = _fs.batch();
       }
     }
+    for (final d in (await _history.where('fieldId', isEqualTo: f.id).get()).docs) {
+      batch.delete(d.reference);
+      if (++n % 400 == 0) {
+        await batch.commit();
+        batch = _fs.batch();
+      }
+    }
     if (f.deviceId != null) batch.delete(_devices.doc(f.deviceId));
     batch.delete(_fields.doc(f.id));
     await batch.commit();
@@ -140,30 +144,16 @@ class Db {
     return s.docs.isEmpty ? null : Reading.fromDoc(s.docs.first).ts;
   }
 
-  /// Saves a reading, refreshes the device heartbeat and logs the results to History.
+  /// Saves a reading and refreshes the device heartbeat.
   static Future<void> addReading(Field f, Reading r) => addReadings(f, [r]);
 
   /// Saves readings (a reading with an id, e.g. a ThingSpeak entry, is written to that id so it is
-  /// never stored twice) and logs the Fertilizer and Irrigation results to History.
+  /// never stored twice). Advice is worked out on the phone when it is shown, so nothing else is saved.
   static Future<void> addReadings(Field f, List<Reading> rs) async {
     if (rs.isEmpty) return;
-    await Models.load();
-    final weather = await WeatherService.get(f.lat, f.lng);
     final batch = _fs.batch();
     for (final r in rs) {
-      final a = analyze(f, r, weather);
       batch.set(r.id.isEmpty ? _readings(f.id).doc() : _readings(f.id).doc(r.id), r.toMap());
-      void log(String type, String key, String model) =>
-          batch.set(_history.doc(r.id.isEmpty ? null : '${f.id}_${r.id}_$type'), {
-            'fieldId': f.id,
-            'fieldName': f.name,
-            'type': type,
-            'resultKey': key,
-            'model': model,
-            'ts': Timestamp.fromDate(r.ts),
-          });
-      log('fertilizer', a.fert.locked ? 'locked' : a.fert.bestKey!, fertModelVersion);
-      log('irrigation', a.irr.level.key, irrModelVersion);
     }
     final newest = rs.map((r) => r.ts).reduce((a, b) => a.isAfter(b) ? a : b);
     if (!rs.first.manual && f.deviceId != null) {
@@ -268,10 +258,11 @@ class Db {
     await batch.commit();
   }
 
-  // ---------- History ----------
-  static Stream<List<HistoryEntry>> history() => _history
-      .orderBy('ts', descending: true)
-      .limit(300)
+  // ---------- Past seasons ----------
+  /// The field's harvests, newest first (logged by [startNewSeason]).
+  static Stream<List<HistoryEntry>> harvests(String fieldId) => _history
+      .where('fieldId', isEqualTo: fieldId)
+      .where('type', isEqualTo: 'harvest')
       .snapshots()
-      .map((s) => s.docs.map(HistoryEntry.fromDoc).toList());
+      .map((s) => s.docs.map(HistoryEntry.fromDoc).toList()..sort((a, b) => b.ts.compareTo(a.ts)));
 }

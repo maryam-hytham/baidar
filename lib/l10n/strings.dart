@@ -85,7 +85,6 @@ const Map<String, (String, String)> _strings = {
   'nav_home': ('Home', 'الرئيسية'),
   'nav_fields': ('Fields', 'الحقول'),
   'nav_devices': ('Devices', 'الأجهزة'),
-  'nav_history': ('History', 'السجل'),
 
   // ---------- Home ----------
   'hi_short': ('Hi!', 'مرحباً!'),
@@ -227,8 +226,6 @@ const Map<String, (String, String)> _strings = {
   'no_fields_list': ('No fields yet.', 'لا توجد حقول بعد.'),
   'history': ('History', 'السجل'),
   'export': ('Export', 'تصدير'),
-  'history_meta': ('{f} · Model {v}', '{f} · النموذج {v}'),
-  'no_history': ('Results will appear here after the first reading.', 'ستظهر النتائج هنا بعد أول قراءة.'),
   'all': ('All', 'الكل'),
 
   // ---------- Detail: shared ----------
@@ -348,8 +345,8 @@ const Map<String, (String, String)> _strings = {
   'daily_recs': ('Daily recommendations', 'توصيات يومية'),
   'about': ('About', 'عن التطبيق'),
   'about_text': (
-    'Baidar reads your field station’s soil sensors and turns them into simple advice on fertilizer and irrigation, using two trained models and today’s weather. Soil health and crop advice are coming. Version 1.6.1.',
-    'يقرأ بيدر حساسات التربة في محطة حقلك ويحوّلها إلى نصائح بسيطة عن التسميد والري، باستخدام نموذجين مدربين وطقس اليوم. نصائح صحة التربة والمحاصيل قريباً. الإصدار 1.6.1.',
+    'Baidar reads your field station’s soil sensors and turns them into simple advice on fertilizer and irrigation, using two trained models and today’s weather. Soil health and crop advice are coming. Version 1.6.2.',
+    'يقرأ بيدر حساسات التربة في محطة حقلك ويحوّلها إلى نصائح بسيطة عن التسميد والري، باستخدام نموذجين مدربين وطقس اليوم. نصائح صحة التربة والمحاصيل قريباً. الإصدار 1.6.2.',
   ),
   'help': ('Help', 'المساعدة'),
   'faq_pair_q': ('How do I pair a device?', 'كيف أربط جهازاً؟'),
@@ -1007,9 +1004,9 @@ const Map<String, (String, String)> _strings = {
   'planted_date': ('Planting date', 'تاريخ الزراعة'),
   'start_season': ('Start new season', 'ابدأ الموسم الجديد'),
   'season_started': ('New season started', 'بدأ الموسم الجديد'),
-  'hist_harvest': ('Harvest', 'حصاد'),
-  'harvest_meta': ('{f} · then planted {c}', '{f} · بعده زُرع {c}'),
   'current_season': ('This season', 'الموسم الحالي'),
+  'past_seasons': ('Past seasons', 'المواسم السابقة'),
+  'harvested_on': ('Harvested {d}', 'حُصد في {d}'),
   'planted_ago': ('Planted {x} days ago', 'مزروع من {x} يوم'),
   'days_word': ('days', 'يوم'),
   'since_planting': ('since planting', 'من الزراعة'),
