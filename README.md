@@ -262,7 +262,8 @@ Model results on example readings (`scenarios_test.dart`):
 Bottom tabs: **Home · Dashboard · Fields · History**. The top bar has the language button, the
 **notifications bell** (with the number of new warnings) and **Settings** (gear).
 
-- **Home:** what to do today on the selected field. Pull down to fetch the newest readings.
+- **Home:** what to do today on the selected field, on one phone screen without scrolling. Pull
+  down to fetch the newest readings.
   - **Greeting and date**, then one pill per field to switch quickly (and "Add field").
   - **Field card:** name, crop, soil and area, the season progress (day X of Y, days to harvest)
     and the device status.
@@ -270,9 +271,12 @@ Bottom tabs: **Home · Dashboard · Fields · History**. The top bar has the lan
     the notifications page. Green "All good today" when there are none.
   - **Watering today:** a soil-moisture gauge, the watering level, what to do and the model's
     confidence. "See why and how much" opens the reasons.
-  - **Two tiles:** Fertilizer (the product, or "Paused") and the weather.
-  - **Latest readings:** colour-coded tiles, what each out-of-range value means, and the
-    normal-range table on request.
+  - **Three tiles:** Fertilizer (the product, or "Paused"), the weather, and Readings (how many
+    are normal). Readings opens a page with colour-coded tiles, what each out-of-range value
+    means, and the normal-range table.
+- **Look:** cream background (#FEFAE0), a floating bottom bar with 16px rounded corners, the
+  brand name in Poppins, 12px between the top-bar buttons, and a small drawn landscape on the
+  field card.
 - **Notifications (bell):** every alert for every field, grouped by field, newest warnings marked
   "New". Filters: All · Need action · Advice. Tap an alert for its details page. Opening the page
   marks the warnings as seen; the same warning counts as new again the next day.

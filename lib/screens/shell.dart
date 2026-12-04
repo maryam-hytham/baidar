@@ -66,37 +66,56 @@ class _Shell extends StatelessWidget {
               ),
           ],
         ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: app.tab,
-          onDestinationSelected: (i) {
-            if (i == app.tab) {
-              tabNavKeys[i].currentState?.popUntil((r) => r.isFirst);
-            } else {
-              app.setTab(i);
-            }
-          },
-          destinations: [
-            NavigationDestination(
-              icon: const Icon(Icons.home_outlined),
-              selectedIcon: const Icon(Icons.home),
-              label: context.tr('nav_home'),
+        // Floating bar with soft 16px corners on the cream background.
+        bottomNavigationBar: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.only(bottom: 10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Material(
+              color: Colors.white,
+              elevation: 6,
+              shadowColor: const Color(0x40475835),
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: NavigationBar(
+                  selectedIndex: app.tab,
+                  onDestinationSelected: (i) {
+                    if (i == app.tab) {
+                      tabNavKeys[i].currentState?.popUntil((r) => r.isFirst);
+                    } else {
+                      app.setTab(i);
+                    }
+                  },
+                  destinations: [
+                    NavigationDestination(
+                      icon: const Icon(Icons.home_outlined),
+                      selectedIcon: const Icon(Icons.home),
+                      label: context.tr('nav_home'),
+                    ),
+                    NavigationDestination(
+                      icon: const Icon(Icons.insights_outlined),
+                      selectedIcon: const Icon(Icons.insights),
+                      label: context.tr('nav_dash'),
+                    ),
+                    NavigationDestination(
+                      icon: const Icon(Icons.landscape_outlined),
+                      selectedIcon: const Icon(Icons.landscape),
+                      label: context.tr('nav_fields'),
+                    ),
+                    NavigationDestination(
+                      icon: const Icon(Icons.history),
+                      selectedIcon: const Icon(Icons.history),
+                      label: context.tr('nav_history'),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            NavigationDestination(
-              icon: const Icon(Icons.insights_outlined),
-              selectedIcon: const Icon(Icons.insights),
-              label: context.tr('nav_dash'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.landscape_outlined),
-              selectedIcon: const Icon(Icons.landscape),
-              label: context.tr('nav_fields'),
-            ),
-            NavigationDestination(
-              icon: const Icon(Icons.history),
-              selectedIcon: const Icon(Icons.history),
-              label: context.tr('nav_history'),
-            ),
-          ],
+          ),
         ),
       ),
     );

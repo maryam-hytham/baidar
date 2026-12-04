@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
@@ -40,12 +41,34 @@ void toast(BuildContext context, String text) => ScaffoldMessenger.of(context)
 // Header pieces
 // ---------------------------------------------------------------------------
 
-/// Header logo: leaf mark + BAIDAR wordmark.
+/// Header logo: leaf mark + the brand name in Poppins (in both languages).
 class Logo extends StatelessWidget {
   const Logo({super.key, this.height = 30});
   final double height;
   @override
-  Widget build(BuildContext context) => Image.asset('assets/logo.png', height: height, semanticLabel: 'Baidar');
+  Widget build(BuildContext context) => Semantics(
+    label: 'Baidar',
+    child: Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset('assets/logo_mark.png', height: height, excludeFromSemantics: true),
+          SizedBox(width: height * 0.25),
+          Text(
+            'BAIDAR',
+            style: GoogleFonts.poppins(
+              fontSize: height * 0.62,
+              fontWeight: FontWeight.w600,
+              letterSpacing: height * 0.12,
+              color: C.olive,
+              height: 1,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Full logo with the tagline "From deep roots to smart futures" (splash, onboarding, sign-in).
@@ -63,6 +86,7 @@ class LangButton extends StatelessWidget {
     onPressed: () => context.read<AppState>().toggleLocale(),
     style: OutlinedButton.styleFrom(
       minimumSize: const Size(48, 34),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       side: const BorderSide(color: C.text, width: 1.2),
       foregroundColor: C.text,
@@ -78,7 +102,7 @@ class TopBar extends StatelessWidget {
   final Widget? leading;
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 4),
+    padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 16, 4),
     child: onMenu != null
         // Main tabs: logo · language · notifications · settings
         ? Row(
@@ -86,12 +110,14 @@ class TopBar extends StatelessWidget {
               const Logo(height: 28),
               const Spacer(),
               const LangButton(),
-              const SizedBox(width: 2),
+              const SizedBox(width: 12),
               const BellButton(),
+              const SizedBox(width: 12),
               IconButton(
                 onPressed: onMenu,
                 icon: const Icon(Icons.settings_outlined, color: C.olive),
                 tooltip: context.tr('menu'),
+                style: topIconStyle,
               ),
             ],
           )
@@ -151,6 +177,14 @@ class AppCard extends StatelessWidget {
     );
   }
 }
+
+/// Compact 36px icon buttons in the top bar, so the 12px gaps between them are the real gaps.
+final topIconStyle = IconButton.styleFrom(
+  minimumSize: const Size(36, 36),
+  fixedSize: const Size(36, 36),
+  padding: EdgeInsets.zero,
+  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+);
 
 /// Rounded selectable pill (field switcher, filters).
 class Pill extends StatelessWidget {

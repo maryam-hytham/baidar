@@ -148,10 +148,11 @@ ThemeData buildTheme(bool ar) {
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: Colors.white,
-      elevation: 3,
-      shadowColor: const Color(0x33475835),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
       indicatorColor: C.fertBg,
-      height: 68,
+      indicatorShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      height: 64,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (s) => textTheme.labelMedium?.copyWith(
           fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,

@@ -27,6 +27,7 @@ class BellButton extends StatelessWidget {
     return IconButton(
       onPressed: () => openNotifications(context),
       tooltip: context.tr('notifications'),
+      style: topIconStyle,
       icon: Badge(
         isLabelVisible: n > 0,
         backgroundColor: Tone.bad.fg,

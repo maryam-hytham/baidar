@@ -139,11 +139,12 @@ class HomeContent extends StatelessWidget {
       weather,
     ).where((x) => x.warning && !_shownElsewhere.contains(x.titleKey)).toList();
 
+    // Everything fits one phone screen: greeting, field, alerts line, watering, three tiles.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const _Greeting(),
-        const SizedBox(height: 14),
+        gap12,
         if (fields.length > 1) ...[
           _FieldChips(fields: fields, selectedId: field.id, onAdd: () => _push(context, const AddFieldScreen())),
           gap12,
@@ -152,7 +153,7 @@ class HomeContent extends StatelessWidget {
         gap12,
 
         // ---------- Alerts summary (full list on the notifications page) ----------
-        if (r != null || hasDevice) ...[_AttentionBanner(warnings: warnings), const SizedBox(height: 20)],
+        if (r != null || hasDevice) ...[_AttentionBanner(warnings: warnings), gap12],
 
         // ---------- No data yet ----------
         if (r == null && !hasDevice)
@@ -191,7 +192,6 @@ class HomeContent extends StatelessWidget {
 
         // ---------- Today ----------
         if (a != null) ...[
-          _SectionTitle(context.tr('today_section')),
           _WateringCard(
             irr: a.irr,
             reading: r!,
@@ -209,34 +209,27 @@ class HomeContent extends StatelessWidget {
                     onTap: () => _push(context, FertilizerScreen(fieldId: field.id)),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 Expanded(
                   child: _WeatherTile(weather: weather, reading: r),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _ReadingsTile(
+                    reading: r,
+                    onTap: () => _push(context, ReadingsScreen(fieldId: field.id)),
+                  ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 24),
         ],
-
-        // ---------- Latest readings ----------
-        if (r != null) ReadingsOverview(rows: refRows(fertSpecs, r), time: r.ts),
       ],
     );
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-  final String text;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 10),
-    child: Text(text, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-  );
-}
-
-/// "Good morning" and today's date.
+/// Today's date, then "Good morning".
 class _Greeting extends StatelessWidget {
   const _Greeting();
   @override
@@ -251,17 +244,16 @@ class _Greeting extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          DateFormat('EEEE, d MMMM', context.isAr ? 'ar' : 'en').format(now),
+          DateFormat(context.isAr ? 'EEEE، d MMMM' : 'EEEE, d MMMM', context.isAr ? 'ar' : 'en').format(now),
           style: const TextStyle(color: C.muted, fontWeight: FontWeight.w600, fontSize: 13),
         ),
-        const SizedBox(height: 2),
-        Text(context.tr(key), style: displayStyle(context.isAr, size: 32, color: C.brown)),
+        Text(context.tr(key), style: displayStyle(context.isAr, size: 28, color: C.brown)),
       ],
     );
   }
 }
 
-/// One chip per field to switch quickly, plus "add".
+/// One pill per field to switch quickly, plus "add".
 class _FieldChips extends StatelessWidget {
   const _FieldChips({required this.fields, required this.selectedId, required this.onAdd});
   final List<Field> fields;
@@ -288,7 +280,7 @@ class _FieldChips extends StatelessWidget {
   );
 }
 
-/// The selected field: name, crop, season progress and the station's status.
+/// The selected field over a small drawn landscape: name, crop, season progress, station status.
 class _FieldHero extends StatelessWidget {
   const _FieldHero({required this.field, required this.device, required this.reading});
   final Field field;
@@ -305,103 +297,139 @@ class _FieldHero extends StatelessWidget {
     final area = context.tr('dunum_x', {'x': f.area.toStringAsFixed(f.area % 1 == 0 ? 0 : 1)});
     final left = f.seasonDays - f.seasonDay;
     const soft = Color(0xD9FFFFFF);
+    final radius = BorderRadius.circular(22);
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: radius,
         gradient: const LinearGradient(
           begin: AlignmentDirectional.topStart,
           end: AlignmentDirectional.bottomEnd,
           colors: [C.olive, Color(0xFF6B7F45)],
         ),
-        boxShadow: const [BoxShadow(color: Color(0x33475835), blurRadius: 16, offset: Offset(0, 6))],
+        boxShadow: const [BoxShadow(color: Color(0x33475835), blurRadius: 14, offset: Offset(0, 5))],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(14),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: CustomPaint(
+          painter: _FieldScenePainter(rtl: Directionality.of(context) == TextDirection.rtl),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  f.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: displayStyle(context.isAr, size: 26, color: Colors.white),
                 ),
-                child: const Icon(Icons.grass_rounded, color: Colors.white, size: 26),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                Text(
+                  '${context.tr(cropById(f.crop).key)} · ${context.tr(soilById(f.soil).key)} · $area',
+                  style: const TextStyle(color: soft, fontSize: 13),
+                ),
+                const SizedBox(height: 12),
+                FractionallySizedBox(
+                  widthFactor: 0.72,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            context.tr('day_x_of_y', {'x': f.seasonDay, 'y': f.seasonDays}),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5),
+                          ),
+                          const Spacer(),
+                          Text(
+                            left <= 0 ? context.tr('harvest_time') : context.tr('days_to_harvest', {'x': left}),
+                            style: const TextStyle(color: soft, fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          value: (f.seasonDay / f.seasonDays).clamp(0, 1).toDouble(),
+                          minHeight: 6,
+                          color: C.sand,
+                          backgroundColor: Colors.white.withValues(alpha: 0.2),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
                   children: [
-                    Text(
-                      f.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: displayStyle(context.isAr, size: 28, color: Colors.white),
-                    ),
-                    Text(
-                      '${context.tr(cropById(f.crop).key)} · ${context.tr(soilById(f.soil).key)} · $area',
-                      style: const TextStyle(color: soft, fontSize: 13),
+                    Icon(Icons.circle, size: 8, color: dot),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        [
+                          context.tr(statusKey),
+                          if (reading != null) context.tr('last_reading_ago', {'t': timeAgo(context, reading!.ts)}),
+                        ].join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12),
+                      ),
                     ),
                   ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Text(
-                context.tr('day_x_of_y', {'x': f.seasonDay, 'y': f.seasonDays}),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
-              ),
-              const Spacer(),
-              Text(
-                left <= 0 ? context.tr('harvest_time') : context.tr('days_to_harvest', {'x': left}),
-                style: const TextStyle(color: soft, fontSize: 12),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: (f.seasonDay / f.seasonDays).clamp(0, 1).toDouble(),
-              minHeight: 7,
-              color: C.sand,
-              backgroundColor: Colors.white.withValues(alpha: 0.18),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.circle, size: 9, color: dot),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    [
-                      context.tr(statusKey),
-                      if (reading != null) context.tr('last_reading_ago', {'t': timeAgo(context, reading!.ts)}),
-                    ].join(' · '),
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12.5),
-                  ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
+}
+
+/// A quiet drawn scene in the field card's corner: sun, rolling hills and crop rows.
+class _FieldScenePainter extends CustomPainter {
+  _FieldScenePainter({required this.rtl});
+  final bool rtl;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (rtl) {
+      // Keep the scene on the "end" side in Arabic too.
+      canvas.translate(size.width, 0);
+      canvas.scale(-1, 1);
+    }
+    final w = size.width, h = size.height;
+    // Sun
+    canvas.drawCircle(Offset(w - 52, h * 0.30), 20, Paint()..color = C.sand.withValues(alpha: 0.85));
+    canvas.drawCircle(Offset(w - 52, h * 0.30), 30, Paint()..color = C.sand.withValues(alpha: 0.18));
+    // Back hill
+    final back = Path()
+      ..moveTo(w * 0.45, h)
+      ..quadraticBezierTo(w * 0.70, h * 0.42, w, h * 0.55)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(back, Paint()..color = Colors.white.withValues(alpha: 0.08));
+    // Front hill
+    final front = Path()
+      ..moveTo(w * 0.58, h)
+      ..quadraticBezierTo(w * 0.82, h * 0.60, w, h * 0.70)
+      ..lineTo(w, h)
+      ..close();
+    canvas.drawPath(front, Paint()..color = C.oliveSoft.withValues(alpha: 0.45));
+    // Crop rows on the front hill
+    final rows = Paint()
+      ..color = Colors.white.withValues(alpha: 0.22)
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 5; i++) {
+      final x = w * 0.76 + i * 14;
+      canvas.drawLine(Offset(x, h - 4), Offset(x + 10, h * 0.80 + i * 2), rows);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FieldScenePainter old) => old.rtl != rtl;
 }
 
 /// One line on Home: how many warnings this field has, tap for the notifications page.
@@ -421,43 +449,39 @@ class _AttentionBanner extends StatelessWidget {
         : context.tr(warnings.first.titleKey, _plainArgs(context, warnings.first));
     return Material(
       color: tone.bg,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         onTap: () => openNotifications(context),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          padding: const EdgeInsets.fromLTRB(10, 9, 6, 9),
           child: Row(
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.75), shape: BoxShape.circle),
                 child: n == 0
-                    ? Icon(Icons.check_rounded, color: tone.fg)
+                    ? Icon(Icons.check_rounded, color: tone.fg, size: 20)
                     : Center(
                         child: Text(
                           '$n',
-                          style: TextStyle(color: tone.fg, fontWeight: FontWeight.w800, fontSize: 17),
+                          style: TextStyle(color: tone.fg, fontWeight: FontWeight.w800, fontSize: 15),
                         ),
                       ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       title,
-                      style: TextStyle(fontWeight: FontWeight.w800, color: tone.fg),
+                      style: TextStyle(fontWeight: FontWeight.w800, color: tone.fg, fontSize: 13.5),
                     ),
-                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+                    Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5)),
                   ],
                 ),
-              ),
-              Text(
-                context.tr('view_all'),
-                style: TextStyle(color: tone.fg, fontWeight: FontWeight.w700, fontSize: 13),
               ),
               Icon(
                 Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right,
@@ -487,7 +511,8 @@ class _WateringCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = irr.level.tone;
     final m = reading.moisture;
-    final radius = BorderRadius.circular(24);
+    final radius = BorderRadius.circular(22);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
     return Opacity(
       opacity: dimmed ? 0.65 : 1,
       child: Container(
@@ -505,13 +530,13 @@ class _WateringCard extends StatelessWidget {
             borderRadius: radius,
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.water_drop_rounded, color: tone.fg, size: 20),
+                      Icon(Icons.water_drop_rounded, color: tone.fg, size: 18),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -519,22 +544,26 @@ class _WateringCard extends StatelessWidget {
                           style: TextStyle(color: tone.fg, fontWeight: FontWeight.w700),
                         ),
                       ),
-                      StatusChip('${context.tr('model_word')} · ${(irr.confidence * 100).round()}%', tone),
+                      Text(
+                        context.tr('see_why'),
+                        style: TextStyle(color: tone.fg, fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                      Icon(rtl ? Icons.chevron_left : Icons.chevron_right, color: tone.fg, size: 20),
                     ],
                   ),
-                  gap12,
+                  gap8,
                   Row(
                     children: [
                       SizedBox(
-                        width: 104,
-                        height: 104,
+                        width: 88,
+                        height: 88,
                         child: Stack(
                           alignment: Alignment.center,
                           children: [
                             SizedBox.expand(
                               child: CircularProgressIndicator(
                                 value: (m / 100).clamp(0, 1).toDouble(),
-                                strokeWidth: 10,
+                                strokeWidth: 9,
                                 strokeCap: StrokeCap.round,
                                 color: tone.fg,
                                 backgroundColor: Colors.white.withValues(alpha: 0.85),
@@ -545,43 +574,42 @@ class _WateringCard extends StatelessWidget {
                               children: [
                                 Text(
                                   '${m.round()}%',
-                                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: tone.fg),
+                                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: tone.fg),
                                 ),
-                                Text(context.tr('moisture_word'), style: const TextStyle(fontSize: 11, color: C.muted)),
+                                Text(
+                                  context.tr('moisture_word'),
+                                  style: const TextStyle(fontSize: 10.5, color: C.muted),
+                                ),
                               ],
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
                               context.tr(irr.level.key),
-                              style: displayStyle(context.isAr, size: 30, color: tone.fg),
+                              style: displayStyle(context.isAr, size: 27, color: tone.fg),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              context.tr(irr.level.whenKey),
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(height: 1.3, fontSize: 13.5),
                             ),
                             const SizedBox(height: 4),
-                            Text(context.tr(irr.level.whenKey), style: const TextStyle(height: 1.35)),
+                            Text(
+                              context.tr('model_sure', {'x': (irr.confidence * 100).round()}),
+                              style: const TextStyle(color: C.muted, fontSize: 11.5),
+                            ),
                           ],
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.tonal(
-                      onPressed: onTap,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 44),
-                        backgroundColor: Colors.white.withValues(alpha: 0.8),
-                        foregroundColor: tone.fg,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                      ),
-                      child: Text(context.tr('see_why_long')),
-                    ),
                   ),
                 ],
               ),
@@ -593,6 +621,7 @@ class _WateringCard extends StatelessWidget {
   }
 }
 
+/// Small square card: icon, title, value, one line under it.
 class _Tile extends StatelessWidget {
   const _Tile({required this.icon, required this.title, required this.value, this.sub, this.tone, this.onTap});
   final IconData icon;
@@ -606,33 +635,44 @@ class _Tile extends StatelessWidget {
     final t = tone ?? Tone.neutral;
     return AppCard(
       onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(11)),
-                child: Icon(icon, size: 19, color: t.fg),
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(8)),
+                child: Icon(icon, size: 15, color: t.fg),
               ),
-              const Spacer(),
-              if (onTap != null)
-                Icon(
-                  Directionality.of(context) == TextDirection.rtl ? Icons.chevron_left : Icons.chevron_right,
-                  size: 20,
-                  color: C.muted,
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: C.muted, fontSize: 11.5),
                 ),
+              ),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(title, style: const TextStyle(color: C.muted, fontSize: 12.5)),
-          const SizedBox(height: 2),
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, height: 1.25)),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, height: 1.2),
+          ),
           if (sub != null) ...[
             const SizedBox(height: 2),
-            Text(sub!, style: const TextStyle(color: C.muted, fontSize: 12)),
+            Text(
+              sub!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: C.muted, fontSize: 11),
+            ),
           ],
         ],
       ),
@@ -665,14 +705,65 @@ class _WeatherTile extends StatelessWidget {
     final rainy = w != null && w.rainToday >= 1;
     return _Tile(
       icon: rainy ? Icons.water_drop_outlined : Icons.wb_sunny_outlined,
-      title: context.tr('weather_today'),
+      title: context.tr('weather_word'),
       value: w == null
           ? '${reading.temp.round()}° · ${reading.humidity.round()}%'
           : '${w.tMax.round()}° / ${w.tMin.round()}°',
-      sub: w == null
-          ? context.tr('from_station')
-          : context.tr('w_kpi_sub', {'r': f1(w.rainToday), 's': w.sunHours == null ? '—' : f1(w.sunHours!)}),
+      sub: w == null ? context.tr('from_station') : context.tr('rain_mm', {'r': f1(w.rainToday)}),
       tone: Tone.ok,
     );
   }
+}
+
+/// How many readings are in the normal range; opens all readings with explanations.
+class _ReadingsTile extends StatelessWidget {
+  const _ReadingsTile({required this.reading, required this.onTap});
+  final Reading reading;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final rows = refRows(fertSpecs, reading);
+    final off = rows.where((r) => !r.normal).toList();
+    return _Tile(
+      icon: Icons.sensors_rounded,
+      title: context.tr('readings_word'),
+      value: context.tr('x_of_y_normal', {'x': rows.length - off.length, 'y': rows.length}),
+      sub: off.isEmpty ? context.tr('all_in_range') : context.tr(off.first.spec.labelKey),
+      tone: off.isEmpty ? Tone.good : Tone.warn,
+      onTap: onTap,
+    );
+  }
+}
+
+/// All latest readings with what out-of-range values mean and the normal-range table.
+class ReadingsScreen extends StatelessWidget {
+  const ReadingsScreen({super.key, required this.fieldId});
+  final String fieldId;
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: PageBody(
+      showBack: true,
+      children: [
+        FieldScope(
+          fieldId: fieldId,
+          builder: (context, f, r, w) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DisplayTitle(context.tr('latest_readings'), null, 32),
+              const SizedBox(height: 4),
+              Text(f.name, style: const TextStyle(color: C.muted)),
+              gap16,
+              if (r == null)
+                EmptyState(icon: Icons.sensors_off_outlined, title: context.tr('waiting_title'))
+              else ...[
+                SourceLine(r),
+                gap12,
+                ReadingsOverview(rows: refRows(fertSpecs, r), time: r.ts),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }

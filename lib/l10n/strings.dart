@@ -349,8 +349,8 @@ const Map<String, (String, String)> _strings = {
   'daily_recs': ('Daily recommendations', 'توصيات يومية'),
   'about': ('About', 'عن التطبيق'),
   'about_text': (
-    'Baidar reads your field station’s soil sensors and turns them into simple advice on fertilizer and irrigation, using two trained models and today’s weather. Soil health and crop advice are coming. Version 1.3.0.',
-    'يقرأ بيدر حساسات التربة في محطة حقلك ويحوّلها إلى نصائح بسيطة عن التسميد والري، باستخدام نموذجين مدربين وطقس اليوم. نصائح صحة التربة والمحاصيل قريباً. الإصدار 1.3.0.',
+    'Baidar reads your field station’s soil sensors and turns them into simple advice on fertilizer and irrigation, using two trained models and today’s weather. Soil health and crop advice are coming. Version 1.4.0.',
+    'يقرأ بيدر حساسات التربة في محطة حقلك ويحوّلها إلى نصائح بسيطة عن التسميد والري، باستخدام نموذجين مدربين وطقس اليوم. نصائح صحة التربة والمحاصيل قريباً. الإصدار 1.4.0.',
   ),
   'help': ('Help', 'المساعدة'),
   'faq_pair_q': ('How do I pair a device?', 'كيف أربط جهازاً؟'),
@@ -965,4 +965,10 @@ const Map<String, (String, String)> _strings = {
   'new_word': ('New', 'جديد'),
   'details': ('Details', 'التفاصيل'),
   'updated_ago': ('Updated {t}', 'آخر تحديث {t}'),
+  'model_sure': ('AI model is {x}% sure', 'النموذج متأكد بنسبة {x}%'),
+  'rain_mm': ('Rain {r} mm', 'أمطار {r} ملم'),
+  'readings_word': ('Readings', 'القراءات'),
+  'x_of_y_normal': ('{x} of {y} normal', '{x} من {y} طبيعية'),
+  'all_in_range': ('All in range', 'كلها ضمن الطبيعي'),
+  'weather_word': ('Weather', 'الطقس'),
 };
