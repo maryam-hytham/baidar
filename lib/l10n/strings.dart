@@ -345,8 +345,8 @@ const Map<String, (String, String)> _strings = {
   'daily_recs': ('Daily recommendations', 'توصيات يومية'),
   'about': ('About', 'عن التطبيق'),
   'about_text': (
-    'Baidar reads your field station’s soil sensors and turns them into simple advice on fertilizer and irrigation, using two trained models and today’s weather. Soil health and crop advice are coming. Version 1.6.2.',
-    'يقرأ بيدر حساسات التربة في محطة حقلك ويحوّلها إلى نصائح بسيطة عن التسميد والري، باستخدام نموذجين مدربين وطقس اليوم. نصائح صحة التربة والمحاصيل قريباً. الإصدار 1.6.2.',
+    'Baidar reads your field station’s soil sensors and turns them into simple advice on fertilizer and irrigation, using two trained models and today’s weather. Soil health and crop advice are coming. Version 1.6.3.',
+    'يقرأ بيدر حساسات التربة في محطة حقلك ويحوّلها إلى نصائح بسيطة عن التسميد والري، باستخدام نموذجين مدربين وطقس اليوم. نصائح صحة التربة والمحاصيل قريباً. الإصدار 1.6.3.',
   ),
   'help': ('Help', 'المساعدة'),
   'faq_pair_q': ('How do I pair a device?', 'كيف أربط جهازاً؟'),
@@ -929,11 +929,12 @@ const Map<String, (String, String)> _strings = {
     'لحمايتك، سجّل الخروج ثم الدخول مجدداً، ثم احذف الحساب.',
   ),
   // ---------- Setup ----------
-  'setup_title': ('Firebase is not set up yet', 'لم يتم إعداد Firebase بعد'),
+  'setup_title': ("Couldn't connect", 'تعذّر الاتصال'),
   'setup_body': (
-    'Run “flutterfire configure” in the project folder, then restart the app. See README.md.',
-    'شغّل «flutterfire configure» في مجلد المشروع ثم أعد تشغيل التطبيق. راجع README.md.',
+    'Baidar could not reach its server. Check the internet connection, then try again.',
+    'لم يتمكن بيدر من الوصول إلى الخادم. تحقق من اتصال الإنترنت ثم أعد المحاولة.',
   ),
+  'try_again': ('Try again', 'أعد المحاولة'),
 
   // ---------- Home & notifications (v1.3) ----------
   'good_morning': ('Good morning', 'صباح الخير'),

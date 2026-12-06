@@ -47,10 +47,11 @@ class BaidarApp extends StatelessWidget {
   }
 }
 
-/// Shown when Firebase hasn't been configured yet (`flutterfire configure`).
+/// Shown when Firebase could not start (no connection, or its code could not load).
 class SetupNeededApp extends StatelessWidget {
-  const SetupNeededApp({super.key, required this.error});
+  const SetupNeededApp({super.key, required this.error, required this.onRetry});
   final Object error;
+  final VoidCallback onRetry;
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
@@ -70,6 +71,12 @@ class SetupNeededApp extends StatelessWidget {
                 Text(context.tr('setup_title'), style: displayStyle(false, size: 28)),
                 const SizedBox(height: 12),
                 Text(context.tr('setup_body')),
+                const SizedBox(height: 20),
+                FilledButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text(context.tr('try_again')),
+                ),
                 const SizedBox(height: 16),
                 Text('$error', style: const TextStyle(color: C.muted, fontSize: 12)),
               ],

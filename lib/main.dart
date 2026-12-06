@@ -14,9 +14,12 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   bootStage('firebase');
   try {
-    await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform).timeout(const Duration(seconds: 25));
+    await firebaseSdkReady();
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform).timeout(const Duration(seconds: 45));
+    }
   } catch (e) {
-    runApp(SetupNeededApp(error: e));
+    runApp(SetupNeededApp(error: e, onRetry: main));
     return;
   }
 

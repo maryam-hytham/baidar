@@ -91,6 +91,26 @@
       if (window.caches) caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
     })();
   </script>
+  <script>
+    // Firebase's own code is served from this site (web/firebasejs) instead of Google's gstatic CDN,
+    // which some iPhones could not reach. The app waits on this before starting Firebase.
+    window.baidarFirebase = new Promise(function (resolve) { window._baidarFirebaseDone = resolve; });
+  </script>
+  <script type="module">
+    try {
+      const core = await import('./firebasejs/firebase-app.js');
+      const [auth, firestore] = await Promise.all([
+        import('./firebasejs/firebase-auth.js'),
+        import('./firebasejs/firebase-firestore-pipelines.js'),
+      ]);
+      window.firebase_core = core;
+      window.firebase_auth = auth;
+      window.firebase_firestore = firestore;
+    } catch (e) {
+      console.warn('Local Firebase SDK failed; falling back to gstatic', e);
+    }
+    window._baidarFirebaseDone(true);
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
