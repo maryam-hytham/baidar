@@ -105,10 +105,6 @@ class FarmDashboard extends StatelessWidget {
       IrrLevel.medium => 1,
       _ => 0,
     };
-    final hot = r.temp >= 40 ? 2 : (r.temp >= 35 ? 1 : 0);
-    final cold = r.temp <= 5 ? 1 : 0;
-    final dryAir = r.humidity < 20 ? 1 : 0;
-    final climateSev = [hot, cold, dryAir].reduce(math.max);
     final saltSev = r.ec >= 4 ? 2 : (r.ec >= 2 ? 1 : 0);
     final phSev = (r.ph < 5 || r.ph > 8.5) ? 2 : ((r.ph < 5.5 || r.ph > 8) ? 1 : 0);
     final soilNowSev = math.max(saltSev, phSev);
@@ -140,12 +136,8 @@ class FarmDashboard extends StatelessWidget {
       if (saltSev > 0) context.tr('dash_prob_salt'),
       if (phSev > 0) context.tr(r.ph < 7 ? 'dash_prob_acid' : 'dash_prob_alkaline'),
       if (foodSev > 0) context.tr('dash_prob_food', {'x': low.join('، ')}),
-      if (climateSev > 0)
-        hot > 0
-            ? context.tr('dash_prob_hot', {'t': f0(r.temp)})
-            : (cold > 0 ? context.tr('dash_prob_cold', {'t': f0(r.temp)}) : context.tr('dash_prob_dry_air')),
     ];
-    final readingsSev = [soilNowSev, foodSev, climateSev].reduce(math.max);
+    final readingsSev = math.max(soilNowSev, foodSev);
 
     return LayoutBuilder(
       builder: (context, box) {
@@ -176,8 +168,7 @@ class FarmDashboard extends StatelessWidget {
               delay: Duration(milliseconds: 90 * step++),
               child: _ReadingsFold(
                 key: ValueKey('fold-${field.id}'),
-                summary:
-                    'pH ${f1(r.ph)} · EC ${f1(r.ec)} · N ${f0(r.n)} · P ${f0(r.p)} · K ${f0(r.k)} · ${f0(r.temp)}°',
+                summary: 'pH ${f1(r.ph)} · EC ${f1(r.ec)} · N ${f0(r.n)} · P ${f0(r.p)} · K ${f0(r.k)}',
                 problems: readingProblems,
                 sev: readingsSev,
                 children: [
@@ -204,19 +195,6 @@ class FarmDashboard extends StatelessWidget {
                       if (kRange.of(r.k) == Band.low) context.tr('dash_tip_k'),
                     ],
                     problem: context.tr('dash_prob_food', {'x': low.join('، ')}),
-                  ),
-                  _ClimateCard(
-                    history: hist,
-                    reading: r,
-                    weather: weather,
-                    onMore: links.weather,
-                    sev: climateSev,
-                    tips: [
-                      if (hot > 0) context.tr('dash_tip_hot'),
-                      if (cold > 0) context.tr('dash_tip_cold'),
-                      if (dryAir > 0) context.tr('dash_tip_dry_air'),
-                    ],
-                    problem: readingProblems.isEmpty ? null : readingProblems.last,
                   ),
                   _WeekChart(history: hist, onMore: links.moreCharts),
                 ],
@@ -960,129 +938,6 @@ class _WaterCard extends StatelessWidget {
               onPage: onWhy,
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Temperature and air humidity now, each with a small wave of the week (like "1205 | 840").
-class _ClimateCard extends StatelessWidget {
-  const _ClimateCard({
-    required this.history,
-    required this.reading,
-    this.weather,
-    this.onMore,
-    this.sev = 0,
-    this.problem,
-    this.tips = const [],
-  });
-  final List<String> tips;
-  final VoidCallback? onMore;
-  final int sev;
-  final String? problem;
-  final List<Reading> history;
-  final Reading reading;
-  final Weather? weather;
-  @override
-  Widget build(BuildContext context) {
-    Widget kpi(String value, String label, List<double> ys, Color color) => Expanded(
-      child: Column(
-        children: [
-          CountUp(
-            value: double.tryParse(value.replaceAll(RegExp('[^0-9.-]'), '')) ?? 0,
-            builder: (context, v) => Text(
-              value.replaceAll(RegExp('[0-9.-]+'), f0(v)),
-              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w600, color: C.text),
-            ),
-          ),
-          Text(label, style: const TextStyle(color: DashC.label, fontSize: 12.5)),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 34,
-            child: _Spark(ys: ys, color: color),
-          ),
-        ],
-      ),
-    );
-    final w = weather;
-    final days = _daily(history);
-    return DashCard(
-      sev: sev,
-      problem: problem,
-      footer: tips.isEmpty ? null : Advice(todo: tips.join('\n\n'), sev: sev),
-      title: context.tr('dash_climate_title'),
-      trailing: onMore == null
-          ? null
-          : TextButton(
-              onPressed: onMore,
-              style: TextButton.styleFrom(minimumSize: const Size(0, 32), visualDensity: VisualDensity.compact),
-              child: Text(context.tr('dash_5_days')),
-            ),
-      icon: Icons.thermostat,
-      child: Column(
-        children: [
-          IntrinsicHeight(
-            child: Row(
-              children: [
-                kpi('${f0(reading.temp)}°', context.tr('dash_temp'), [for (final d in days) d.$2.temp], DashC.sand),
-                const VerticalDivider(color: DashC.grid, thickness: 1.2, width: 20),
-                kpi('${f0(reading.humidity)}%', context.tr('dash_hum'), [
-                  for (final d in days) d.$2.humidity,
-                ], DashC.green),
-              ],
-            ),
-          ),
-          if (w != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(color: DashC.greenSoft, borderRadius: BorderRadius.circular(14)),
-              child: Row(
-                children: [
-                  Icon(w.rain48h > 5 ? Icons.umbrella_outlined : Icons.wb_sunny_outlined, size: 20, color: C.text),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      context.tr('dash_weather_line', {'hi': f0(w.tMax), 'lo': f0(w.tMin), 'r': f1(w.rainToday)}),
-                      style: const TextStyle(fontSize: 13.5, color: C.text),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Spark extends StatelessWidget {
-  const _Spark({required this.ys, required this.color});
-  final List<double> ys;
-  final Color color;
-  @override
-  Widget build(BuildContext context) {
-    if (ys.length < 2) return const SizedBox.shrink();
-    final pts = ys;
-    final lo = pts.reduce(math.min), hi = pts.reduce(math.max);
-    return LineChart(
-      LineChartData(
-        minY: lo - 1,
-        maxY: hi + 1,
-        gridData: const FlGridData(show: false),
-        titlesData: const FlTitlesData(show: false),
-        borderData: FlBorderData(show: false),
-        lineTouchData: const LineTouchData(enabled: false),
-        lineBarsData: [
-          LineChartBarData(
-            spots: [for (var i = 0; i < pts.length; i++) FlSpot(i.toDouble(), pts[i])],
-            isCurved: true,
-            color: color,
-            barWidth: 2.4,
-            dotData: const FlDotData(show: false),
-          ),
         ],
       ),
     );

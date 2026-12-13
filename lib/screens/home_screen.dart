@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:provider/provider.dart';
@@ -350,90 +352,390 @@ class _Greeting extends StatelessWidget {
         ? 'good_afternoon'
         : 'good_evening';
     const shadow = [Shadow(color: Color(0x66000000), blurRadius: 8)];
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: SizedBox(
-        height: field == null ? 124 : 196,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            FarmScene(rain: rain, cloudy: cloudy),
-            // Weather now and the season, as glass pills over the farm.
-            if (field != null)
-              PositionedDirectional(
-                start: 12,
-                end: 12,
-                bottom: 12,
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _ScenePill(
-                        onTap: onWeather,
-                        child: _WeatherBit(weather: weather),
-                      ),
+    final f = field;
+    final growth = f == null ? 0.6 : (f.seasonDay / f.seasonDays).clamp(0.0, 1.0);
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: const [BoxShadow(color: Color(0x162A2E22), blurRadius: 24, offset: Offset(0, 8))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 150,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                FarmScene(rain: rain, cloudy: cloudy, growth: growth),
+                // A soft shade behind the text so it reads on every sky.
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: AlignmentDirectional.centerStart,
+                      end: AlignmentDirectional.centerEnd,
+                      colors: [Color(0x8C2A2E22), Color(0x002A2E22)],
+                      stops: [0, 0.75],
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _ScenePill(
-                        onTap: onSeason,
-                        child: _SeasonBit(field: field!),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              DateFormat(
+                                context.isAr ? 'EEEE، d MMMM' : 'EEEE, d MMMM',
+                                context.isAr ? 'ar' : 'en',
+                              ).format(now),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                shadows: shadow,
+                              ),
+                            ),
+                            Text(
+                              context.tr(key),
+                              style: displayStyle(
+                                context.isAr,
+                                size: 28,
+                                color: Colors.white,
+                              ).copyWith(shadows: shadow),
+                            ),
+                            Text(
+                              context.tr('baidar_line'),
+                              style: const TextStyle(color: Colors.white, fontSize: 13, shadows: shadow),
+                            ),
+                          ],
+                        ),
                       ),
+                      if (speech != null) _ListenButton(text: speech!),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          // Weather and season, under the scene in the same card.
+          if (f != null)
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: onWeather,
+                      child: _WeatherPanel(weather: weather),
+                    ),
+                  ),
+                  const VerticalDivider(width: 1, thickness: 1, indent: 14, endIndent: 14, color: Color(0xFFEFEBDD)),
+                  Expanded(
+                    child: InkWell(
+                      onTap: onSeason,
+                      child: _SeasonPanel(field: f),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Today's weather: a moving icon, the high and low, and the next three days.
+class _WeatherPanel extends StatelessWidget {
+  const _WeatherPanel({this.weather});
+  final Weather? weather;
+  @override
+  Widget build(BuildContext context) {
+    final w = weather;
+    final today = w?.days.firstOrNull;
+    final kind = _wxKind(today?.code ?? 0, (w?.rainToday ?? 0) >= 1);
+    final next = w == null ? const <DayForecast>[] : w.days.skip(1).take(3).toList();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.tr('wx_today'),
+            style: const TextStyle(fontSize: 12, color: C.muted, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              WxIcon(kind: kind, size: 44),
+              const SizedBox(width: 8),
+              Expanded(
+                child: w == null
+                    ? Text(context.tr('weather_word'), style: const TextStyle(fontWeight: FontWeight.w700))
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: '${f0(w.tMax)}°',
+                                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: C.text),
+                                ),
+                                TextSpan(
+                                  text: '  ${f0(w.tMin)}°',
+                                  style: const TextStyle(fontSize: 15, color: C.muted, fontWeight: FontWeight.w600),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            w.rain48h >= 1
+                                ? context.tr('rain_mm', {'r': f1(w.rain48h)})
+                                : context.tr(weatherLook(today?.code ?? 0).$2),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 12, color: C.muted),
+                          ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+          if (next.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final d in next)
+                  Column(
+                    children: [
+                      Text(
+                        DateFormat.E(context.isAr ? 'ar' : 'en').format(d.date),
+                        style: const TextStyle(fontSize: 11, color: C.muted),
+                      ),
+                      Icon(weatherLook(d.code).$1, size: 18, color: C.irrFg),
+                      Text('${f0(d.tMax)}°', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The season: a ring filling up to today, the crop's stage and the days left to harvest.
+class _SeasonPanel extends StatelessWidget {
+  const _SeasonPanel({required this.field});
+  final Field field;
+  @override
+  Widget build(BuildContext context) {
+    final f = field;
+    final t = (f.seasonDay / f.seasonDays).clamp(0.0, 1.0);
+    final left = (f.seasonDays - f.seasonDay).clamp(0, f.seasonDays);
+    final stage = t < 0.15
+        ? 'stage_sprout'
+        : t < 0.45
+        ? 'stage_grow'
+        : t < 0.75
+        ? 'stage_flower'
+        : t < 1
+        ? 'stage_ripen'
+        : 'stage_harvest';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${context.tr('season_word')} · ${context.tr('crop_${f.crop}')}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: C.muted, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: t),
+                duration: const Duration(milliseconds: 1400),
+                curve: Curves.easeOutCubic,
+                builder: (context, v, _) => SizedBox(
+                  width: 58,
+                  height: 58,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      SizedBox.expand(
+                        child: CircularProgressIndicator(
+                          value: v,
+                          strokeWidth: 6,
+                          strokeCap: StrokeCap.round,
+                          color: C.lime,
+                          backgroundColor: C.cropBg,
+                        ),
+                      ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${(v * f.seasonDays).round().clamp(1, f.seasonDays)}',
+                            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1),
+                          ),
+                          Text(context.tr('days_word'), style: const TextStyle(fontSize: 9.5, color: C.muted)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      context.tr(stage),
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: C.olive),
+                    ),
+                    Text(
+                      left == 0 ? context.tr('harvest_now') : context.tr('harvest_in', {'n': left}),
+                      style: const TextStyle(fontSize: 12.5, color: C.text),
                     ),
                   ],
                 ),
               ),
-            // A soft shade behind the text so it reads on every sky.
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: AlignmentDirectional.centerStart,
-                  end: AlignmentDirectional.centerEnd,
-                  colors: [Color(0x8C2A2E22), Color(0x002A2E22)],
-                  stops: [0, 0.75],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          DateFormat(
-                            context.isAr ? 'EEEE، d MMMM' : 'EEEE, d MMMM',
-                            context.isAr ? 'ar' : 'en',
-                          ).format(now),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 13,
-                            shadows: shadow,
-                          ),
-                        ),
-                        Text(
-                          context.tr(key),
-                          style: displayStyle(context.isAr, size: 28, color: Colors.white).copyWith(shadows: shadow),
-                        ),
-                        Text(
-                          context.tr('baidar_line'),
-                          style: const TextStyle(color: Colors.white, fontSize: 13, shadows: shadow),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (speech != null) _ListenButton(text: speech!),
-                ],
-              ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }
+}
+
+enum WxKind { sun, moon, cloud, rain }
+
+WxKind _wxKind(int code, bool raining) {
+  final night = DateTime.now().hour >= 19 || DateTime.now().hour < 5;
+  if (raining || (code >= 51 && code <= 99)) return WxKind.rain;
+  if (code >= 2) return WxKind.cloud;
+  return night ? WxKind.moon : WxKind.sun;
+}
+
+/// A small moving weather icon: the sun's rays turn, a cloud floats, rain falls.
+class WxIcon extends StatefulWidget {
+  const WxIcon({super.key, required this.kind, this.size = 44});
+  final WxKind kind;
+  final double size;
+  @override
+  State<WxIcon> createState() => _WxIconState();
+}
+
+class _WxIconState extends State<WxIcon> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(seconds: 6));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (reduceMotion(context)) {
+      _c.stop();
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: widget.size,
+    child: CustomPaint(painter: _WxPainter(_c, widget.kind)),
+  );
+}
+
+class _WxPainter extends CustomPainter {
+  _WxPainter(this.a, this.kind) : super(repaint: a);
+  final Animation<double> a;
+  final WxKind kind;
+
+  void _cloud(Canvas c, Offset o, double s, Color col) {
+    final p = Paint()..color = col;
+    c.drawCircle(o + Offset(-s * 0.32, s * 0.06), s * 0.24, p);
+    c.drawCircle(o + Offset(0, -s * 0.08), s * 0.32, p);
+    c.drawCircle(o + Offset(s * 0.34, s * 0.08), s * 0.22, p);
+    c.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(o.dx - s * 0.55, o.dy + s * 0.02, s * 1.1, s * 0.3),
+        Radius.circular(s * 0.15),
+      ),
+      p,
+    );
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final t = a.value;
+    final s = size.width;
+    final ctr = Offset(s / 2, s / 2);
+    switch (kind) {
+      case WxKind.sun:
+        final ray = Paint()
+          ..color = const Color(0xFFF2B33D)
+          ..strokeWidth = s * 0.06
+          ..strokeCap = StrokeCap.round;
+        for (var i = 0; i < 8; i++) {
+          final ang = 2 * math.pi * (i / 8 + t / 4);
+          final pulse = 1 + 0.08 * math.sin(2 * math.pi * t * 2 + i);
+          canvas.drawLine(
+            ctr + Offset(math.cos(ang), math.sin(ang)) * s * 0.3,
+            ctr + Offset(math.cos(ang), math.sin(ang)) * s * 0.44 * pulse,
+            ray,
+          );
+        }
+        canvas.drawCircle(ctr, s * 0.22, Paint()..color = const Color(0xFFF6C453));
+      case WxKind.moon:
+        canvas.drawCircle(ctr, s * 0.3, Paint()..color = const Color(0xFFF3E3A8));
+        canvas.drawCircle(ctr + Offset(s * 0.14, -s * 0.1), s * 0.26, Paint()..color = Colors.white);
+        final tw = 0.5 + 0.5 * math.sin(2 * math.pi * t * 2);
+        canvas.drawCircle(Offset(s * 0.82, s * 0.2), s * 0.035 * (0.6 + tw), Paint()..color = const Color(0xFFE0C36A));
+      case WxKind.cloud:
+        canvas.drawCircle(Offset(s * 0.66, s * 0.34), s * 0.18, Paint()..color = const Color(0xFFF6C453));
+        _cloud(
+          canvas,
+          Offset(s * 0.46 + math.sin(2 * math.pi * t) * s * 0.05, s * 0.55),
+          s * 0.62,
+          const Color(0xFFB9C7CF),
+        );
+      case WxKind.rain:
+        _cloud(canvas, Offset(s / 2, s * 0.38), s * 0.66, const Color(0xFF9FB0BA));
+        final drop = Paint()
+          ..color = const Color(0xFF3C7A8C)
+          ..strokeWidth = s * 0.045
+          ..strokeCap = StrokeCap.round;
+        for (var i = 0; i < 4; i++) {
+          final y = ((t * 3 + i * 0.27) % 1);
+          final x = s * (0.26 + i * 0.16);
+          canvas.drawLine(Offset(x, s * (0.62 + y * 0.3)), Offset(x - s * 0.03, s * (0.7 + y * 0.3)), drop);
+        }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WxPainter o) => o.kind != kind;
 }
 
 /// "Listen": reads today's advice aloud; tap again to stop.
@@ -624,109 +926,4 @@ class _LiveDashboardState extends State<_LiveDashboard> {
   Widget build(BuildContext context) => widget.history != null
       ? _board(widget.history!)
       : StreamBuilder<List<Reading>>(stream: _week, builder: (context, snap) => _board(snap.data ?? const []));
-}
-
-/// A frosted pill over the farm scene.
-class _ScenePill extends StatelessWidget {
-  const _ScenePill({required this.child, this.onTap});
-  final Widget child;
-  final VoidCallback? onTap;
-  @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.white.withValues(alpha: 0.88),
-    borderRadius: BorderRadius.circular(16),
-    child: InkWell(
-      borderRadius: BorderRadius.circular(16),
-      onTap: onTap,
-      child: Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 8), child: child),
-    ),
-  );
-}
-
-class _WeatherBit extends StatelessWidget {
-  const _WeatherBit({this.weather});
-  final Weather? weather;
-  @override
-  Widget build(BuildContext context) {
-    final w = weather;
-    if (w == null) {
-      return Row(
-        children: [
-          const Icon(Icons.cloud_queue_rounded, color: C.irrFg, size: 22),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(context.tr('weather_word'), style: const TextStyle(fontWeight: FontWeight.w700)),
-          ),
-        ],
-      );
-    }
-    final (icon, label) = weatherLook(w.days.isEmpty ? 0 : w.days.first.code);
-    return Row(
-      children: [
-        Icon(icon, color: C.irrFg, size: 26),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${f0(w.tMax)}° / ${f0(w.tMin)}°',
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: C.text),
-              ),
-              Text(
-                w.rain48h >= 1 ? context.tr('rain_mm', {'r': f1(w.rain48h)}) : context.tr(label),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11.5, color: C.muted),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SeasonBit extends StatelessWidget {
-  const _SeasonBit({required this.field});
-  final Field field;
-  @override
-  Widget build(BuildContext context) {
-    final f = field;
-    final t = (f.seasonDay / f.seasonDays).clamp(0.0, 1.0);
-    return Row(
-      children: [
-        CropAvatar(f.crop, size: 30, ring: Colors.transparent),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                context.tr('mg_day_x', {'d': f.seasonDay, 'n': f.seasonDays}),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: C.text),
-              ),
-              const SizedBox(height: 4),
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: t),
-                duration: const Duration(milliseconds: 1200),
-                curve: Curves.easeOutCubic,
-                builder: (context, v, _) => ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: v,
-                    minHeight: 5,
-                    color: C.lime,
-                    backgroundColor: const Color(0x22475835),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
 }

@@ -123,22 +123,8 @@ class FireAdmin implements AdminSource {
     final users = results[0], fieldDocs = results[1], devices = results[2], stations = results[3];
     final admins = {for (final d in results[4].docs) d.id.toLowerCase()};
 
-    // Newest reading of every field, in parallel.
-    final farms = await Future.wait([
-      for (final d in fieldDocs.docs)
-        d.reference
-            .collection('readings')
-            .orderBy('ts', descending: true)
-            .limit(1)
-            .get()
-            .then(
-              (s) => (
-                d.reference.parent.parent!.id,
-                AdminFarm(field: Field.fromDoc(d), latest: s.docs.isEmpty ? null : Reading.fromDoc(s.docs.first)),
-              ),
-              onError: (_) => (d.reference.parent.parent!.id, AdminFarm(field: Field.fromDoc(d))),
-            ),
-    ]);
+    // Fields only (what and where it is, and its station). Readings stay private to the farmer.
+    final farms = [for (final d in fieldDocs.docs) (d.reference.parent.parent!.id, AdminFarm(field: Field.fromDoc(d)))];
     final byUser = <String, List<AdminFarm>>{};
     for (final (uid, farm) in farms) {
       byUser.putIfAbsent(uid, () => []).add(farm);

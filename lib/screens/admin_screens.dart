@@ -3,16 +3,13 @@ import 'package:intl/intl.dart' show DateFormat;
 
 import '../l10n/strings.dart';
 import '../logic/analysis.dart';
-import '../logic/extra_analysis.dart';
 import '../logic/ml.dart';
-import '../models/models.dart';
 import '../services/admin_data.dart';
 import '../services/db.dart';
-import '../services/demo_store.dart';
 import '../theme.dart';
 import '../widgets/anim.dart';
 import '../widgets/common.dart';
-import '../widgets/farm_dashboard.dart' show DashCard, DashC, sevColor, sevSoft;
+import '../widgets/farm_dashboard.dart' show DashCard, DashC;
 import 'admin_tester_screen.dart';
 import 'demo_screen.dart' show leaveAccount;
 import 'fields_screen.dart' show confirm;
@@ -46,6 +43,8 @@ class _AdminShellState extends State<AdminShell> {
       if (mounted) setState(() => _error = e);
     }
   }
+
+  void goTab(int i) => setState(() => _tab = i);
 
   /// Runs an admin action, then reloads and says what happened.
   Future<void> act(Future<void> Function() action, String done) async {
@@ -161,7 +160,7 @@ class _AdminShellState extends State<AdminShell> {
                   ),
                   NavigationDestination(
                     icon: Badge(
-                      isLabelVisible: (s?.users.where((u) => u.severity >= 2).length ?? 0) > 0,
+                      isLabelVisible: false,
                       backgroundColor: DashC.bad,
                       label: Text('${s?.users.where((u) => u.severity >= 2).length ?? 0}'),
                       child: const Icon(Icons.groups_outlined),
@@ -217,28 +216,6 @@ class DemoStrip extends StatelessWidget {
 // Problems of a farm, in plain words
 // ---------------------------------------------------------------------------
 
-List<String> farmProblems(BuildContext context, AdminFarm f) {
-  final r = f.latest;
-  if (r == null) return const [];
-  final irr = analyzeIrrigation(f.field, r, null).level;
-  final soil = analyzeSoilHealth(r)?.cls;
-  return [
-    if (irr == IrrLevel.urgent) context.tr('dash_prob_thirsty'),
-    if (irr == IrrLevel.medium) context.tr('dash_prob_water_soon'),
-    if (soil == SoilClass.critical) context.tr('mg_p_soil_critical'),
-    if (r.ec >= 2) context.tr('dash_prob_salt'),
-    if (r.ph > 8.5) context.tr('dash_prob_alkaline'),
-    if (r.ph < 5.5) context.tr('dash_prob_acid'),
-    if (nRange.of(r.n) == Band.low || pRange.of(r.p) == Band.low || kRange.of(r.k) == Band.low) context.tr('mg_p_food'),
-  ];
-}
-
-Widget _sevDot(int sev, {double size = 10}) => Container(
-  width: size,
-  height: size,
-  decoration: BoxDecoration(color: sevColor(sev) ?? DashC.green, shape: BoxShape.circle),
-);
-
 Widget _initials(String name, {double r = 22, Color? bg}) => CircleAvatar(
   radius: r,
   backgroundColor: bg ?? C.cropBg,
@@ -264,11 +241,9 @@ class _Overview extends StatelessWidget {
     final farms = snap.farms.toList();
     final area = farms.fold(0.0, (s, f) => s + f.field.area);
     final online = snap.stations.where((s) => s.online).length;
-    final attention = [
-      for (final u in snap.users)
-        for (final f in u.farms)
-          if (f.severity > 0) (u, f),
-    ]..sort((a, b) => b.$2.severity.compareTo(a.$2.severity));
+    final suspended = farmers.where((u) => u.disabled).length;
+    final noField = farmers.where((u) => u.farms.isEmpty && !u.disabled).length;
+    final unpaired = snap.stations.where((s) => !s.paired).length;
     final offline = snap.stations.where((s) => s.paired && !s.online).toList();
     final newThisMonth = farmers
         .where((u) => u.joined != null && DateTime.now().difference(u.joined!).inDays <= 30)
@@ -329,11 +304,11 @@ class _Overview extends StatelessWidget {
                         C.irrFg,
                       ),
                       _Kpi(
-                        Icons.warning_amber_rounded,
-                        '${attention.length}',
-                        context.tr('mg_k_attention'),
-                        context.tr('mg_k_urgent', {'n': attention.where((e) => e.$2.severity >= 2).length}),
-                        attention.isEmpty ? DashC.green : DashC.bad,
+                        Icons.block_rounded,
+                        '$suspended',
+                        context.tr('mg_k_suspended'),
+                        context.tr('mg_k_nofield', {'n': noField}),
+                        suspended > 0 ? DashC.warn : C.muted,
                       ),
                     ])
                       SizedBox(width: w, child: k),
@@ -345,20 +320,31 @@ class _Overview extends StatelessWidget {
           const SizedBox(height: 16),
           enter(
             DashCard(
-              title: context.tr('mg_attention'),
-              icon: Icons.notification_important_outlined,
-              sev: attention.isEmpty ? 0 : attention.first.$2.severity,
-              problem: attention.isEmpty ? null : context.tr('mg_attention_band', {'n': attention.length}),
-              child: attention.isEmpty
-                  ? Text(context.tr('mg_all_fine'), style: const TextStyle(color: C.muted))
-                  : Column(
-                      children: [
-                        for (final (u, f) in attention)
-                          _FarmRow(user: u, farm: f, onTap: () => _openFarmer(context, shell, u.id)),
-                      ],
+              title: context.tr('mg_jobs'),
+              icon: Icons.checklist_rounded,
+              child: Column(
+                children: [
+                  for (final (icon, text, n, tab) in [
+                    (Icons.cloud_off_outlined, context.tr('mg_job_offline', {'n': offline.length}), offline.length, 2),
+                    (Icons.person_outline, context.tr('mg_job_nofield', {'n': noField}), noField, 1),
+                    (Icons.inventory_2_outlined, context.tr('mg_job_unpaired', {'n': unpaired}), unpaired, 2),
+                    (Icons.block_rounded, context.tr('mg_job_suspended', {'n': suspended}), suspended, 1),
+                  ])
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(icon, color: n > 0 ? DashC.warn : DashC.green),
+                      title: Text(text, style: TextStyle(fontWeight: n > 0 ? FontWeight.w700 : FontWeight.w400)),
+                      trailing: n > 0
+                          ? const Icon(Icons.chevron_right)
+                          : const Icon(Icons.check_rounded, color: DashC.green),
+                      onTap: n > 0 ? () => shell.goTab(tab) : null,
                     ),
+                ],
+              ),
             ),
           ),
+          const SizedBox(height: 10),
+          InfoBanner(context.tr('mg_privacy'), tone: Tone.neutral, icon: Icons.lock_outline),
           if (offline.isNotEmpty) ...[
             const SizedBox(height: 14),
             enter(
@@ -503,60 +489,6 @@ class _Kpi extends StatelessWidget {
   );
 }
 
-/// One farm in a list: farmer · field, its problems, how long since the last reading.
-class _FarmRow extends StatelessWidget {
-  const _FarmRow({required this.user, required this.farm, this.onTap});
-  final AdminUser user;
-  final AdminFarm farm;
-  final VoidCallback? onTap;
-  @override
-  Widget build(BuildContext context) {
-    final sev = farm.severity;
-    final probs = farmProblems(context, farm);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          color: sev == 0 ? DashC.greenSoft : sevSoft(sev),
-          borderRadius: BorderRadius.circular(14),
-          border: BorderDirectional(start: BorderSide(color: sevColor(sev) ?? DashC.green, width: 5)),
-        ),
-        child: Row(
-          children: [
-            CropAvatar(farm.field.crop, size: 40),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('${user.name} · ${farm.field.name}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  if (probs.isNotEmpty)
-                    Text(
-                      probs.join(' · '),
-                      style: TextStyle(color: sevColor(sev) ?? C.text, fontWeight: FontWeight.w700, fontSize: 13.5),
-                    ),
-                  Text(
-                    context.tr('mg_reading_ago', {'t': timeAgo(context, farm.latest?.ts)}),
-                    style: const TextStyle(color: C.muted, fontSize: 12.5),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right, color: C.muted),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Farmers
-// ---------------------------------------------------------------------------
-
 class _FarmersTab extends StatefulWidget {
   const _FarmersTab({required this.snap, required this.shell});
   final AdminSnapshot snap;
@@ -573,7 +505,6 @@ class _FarmersTabState extends State<_FarmersTab> {
   Widget build(BuildContext context) {
     final all = widget.snap.users;
     bool keep(AdminUser u) => switch (_filter) {
-      'attention' => u.severity > 0,
       'suspended' => u.disabled,
       'admins' => u.admin,
       'nofield' => u.farms.isEmpty && !u.admin,
@@ -586,12 +517,11 @@ class _FarmersTabState extends State<_FarmersTab> {
             .where((u) => q.isEmpty || u.name.toLowerCase().contains(q) || u.email.toLowerCase().contains(q))
             .toList()
           ..sort((a, b) {
-            final c = b.severity.compareTo(a.severity);
+            final c = (a.disabled ? 1 : 0).compareTo(b.disabled ? 1 : 0);
             return c != 0 ? c : a.name.compareTo(b.name);
           });
     final filters = [
       ('all', context.tr('mg_f_all'), all.length),
-      ('attention', context.tr('mg_f_attention'), all.where((u) => u.severity > 0).length),
       ('suspended', context.tr('mg_f_suspended'), all.where((u) => u.disabled).length),
       ('admins', context.tr('mg_f_admins'), all.where((u) => u.admin).length),
       ('nofield', context.tr('mg_f_nofield'), all.where((u) => u.farms.isEmpty && !u.admin).length),
@@ -647,7 +577,6 @@ class _UserCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final u = user;
-    final sev = u.severity;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Pressable(
@@ -664,12 +593,7 @@ class _UserCard extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
-                  Stack(
-                    children: [
-                      _initials(u.name, bg: u.disabled ? const Color(0xFFE6E2D6) : null),
-                      if (sev > 0) PositionedDirectional(end: 0, top: 0, child: _sevDot(sev, size: 12)),
-                    ],
-                  ),
+                  Stack(children: [_initials(u.name, bg: u.disabled ? const Color(0xFFE6E2D6) : null)]),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -696,11 +620,8 @@ class _UserCard extends StatelessWidget {
                                 context.tr('mg_n_fields', {'n': u.farms.length, 'a': f0(u.area)}),
                                 Tone.neutral,
                               ),
-                            if (sev > 0)
-                              StatusChip(
-                                context.tr(sev >= 2 ? 'dash_act_now' : 'dash_attention'),
-                                sev >= 2 ? Tone.bad : Tone.warn,
-                              ),
+                            if (u.stations > 0)
+                              StatusChip(context.tr('mg_n_stations', {'n': u.stations}), Tone.neutral),
                           ],
                         ),
                       ],
@@ -778,7 +699,6 @@ class _FarmerPageState extends State<_FarmerPage> {
                   context.tr('mg_since', {'d': DateFormat.yMMMd(context.isAr ? 'ar' : 'en').format(u.joined!)}),
                   Tone.neutral,
                 ),
-              if (u.phone != null) StatusChip('📱 ${u.phone}', Tone.neutral),
             ],
           ),
           const SizedBox(height: 16),
@@ -851,6 +771,8 @@ class _FarmerPageState extends State<_FarmerPage> {
           ),
           const SizedBox(height: 16),
           Text(context.tr('mg_their_fields', {'n': u.farms.length}), style: headStyle(context.isAr, size: 22)),
+          const SizedBox(height: 4),
+          Text(context.tr('mg_privacy_farmer'), style: const TextStyle(color: C.muted, fontSize: 13)),
           const SizedBox(height: 8),
           if (u.farms.isEmpty)
             EmptyState(
@@ -881,7 +803,8 @@ class _FarmerPageState extends State<_FarmerPage> {
   }
 }
 
-/// A farmer's field as the admin sees it: crop, size, station, newest numbers and model results.
+/// A farmer's field as the admin sees it: what it is and whether its station works.
+/// The farm's readings and advice stay private to the farmer.
 class _FarmCard extends StatelessWidget {
   const _FarmCard({required this.farm, this.station, this.onUnpair});
   final AdminFarm farm;
@@ -890,48 +813,31 @@ class _FarmCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = farm.field;
-    final r = farm.latest;
-    final sev = farm.severity;
-    final probs = farmProblems(context, farm);
-    final irr = r == null ? null : analyzeIrrigation(f, r, null);
-    final soil = r == null ? null : analyzeSoilHealth(r);
-    Widget num(String label, String v, bool bad) => Container(
-      width: 74,
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 8),
-      decoration: BoxDecoration(color: bad ? DashC.warnSoft : DashC.greenSoft, borderRadius: BorderRadius.circular(10)),
-      child: Column(
-        children: [
-          Text(
-            v,
-            style: TextStyle(fontWeight: FontWeight.w800, color: bad ? DashC.warn : C.text),
-          ),
-          Text(label, style: const TextStyle(fontSize: 11, color: C.muted)),
-        ],
-      ),
-    );
+    final st = station;
+    final quiet = f.deviceId != null && st?.online != true;
     return DashCard(
       title: f.name,
       icon: Icons.landscape_outlined,
-      sev: sev,
-      problem: probs.join(' · '),
+      sev: quiet ? 1 : 0,
+      problem: quiet ? context.tr('demo_station_quiet', {'t': timeAgo(context, st?.lastSeen)}) : null,
       trailing: CropAvatar(f.crop, size: 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '${context.tr('crop_${f.crop}')} · ${context.tr('dunum_x', {'x': f0(f.area)})} · ${context.tr('mg_day_x', {'d': f.seasonDay, 'n': f.seasonDays})}',
+            '${context.tr('crop_${f.crop}')} · ${context.tr('dunum_x', {'x': f0(f.area)})}',
             style: const TextStyle(color: C.muted),
           ),
           const SizedBox(height: 6),
           Row(
             children: [
-              Icon(Icons.router_outlined, size: 18, color: station?.online == true ? DashC.green : C.muted),
+              Icon(Icons.router_outlined, size: 18, color: st?.online == true ? DashC.green : C.muted),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   f.deviceId == null
                       ? context.tr('mg_no_station')
-                      : '${f.deviceId} · ${context.tr(station?.online == true ? 'device_online' : 'device_offline')}',
+                      : '${f.deviceId} · ${context.tr(st?.online == true ? 'mg_online' : 'mg_offline')}',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
@@ -943,79 +849,16 @@ class _FarmCard extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 8),
-          if (r == null)
-            Text(context.tr('mg_no_reading'), style: const TextStyle(color: C.muted))
-          else ...[
+          if (st?.lastSeen != null)
             Text(
-              context.tr('mg_reading_ago', {'t': timeAgo(context, r.ts)}),
+              context.tr('mg_last_seen', {'t': timeAgo(context, st!.lastSeen)}),
               style: const TextStyle(color: C.muted, fontSize: 12.5),
             ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                num(context.tr('dash_soil_water'), '${f0(r.moisture)}%', r.moisture < 20),
-                num('pH', f1(r.ph), r.ph < 5.5 || r.ph > 8),
-                num('EC', f1(r.ec), r.ec >= 2),
-                num('N', f0(r.n), nRange.of(r.n) == Band.low),
-                num('P', f0(r.p), pRange.of(r.p) == Band.low),
-                num('K', f0(r.k), kRange.of(r.k) == Band.low),
-                num('°C', f0(r.temp), r.temp >= 35),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _ModelChip(
-                    label: context.tr('demo_m_irr'),
-                    value: irr == null ? '—' : context.tr(irr.level.key),
-                    tone: irr?.level.tone ?? Tone.neutral,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ModelChip(
-                    label: context.tr('demo_m_soil'),
-                    value: soil == null ? '—' : context.tr(soil.cls.key),
-                    tone: soil?.cls.tone ?? Tone.neutral,
-                  ),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
     );
   }
 }
-
-class _ModelChip extends StatelessWidget {
-  const _ModelChip({required this.label, required this.value, required this.tone});
-  final String label, value;
-  final Tone tone;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(10),
-    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(12)),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: C.muted)),
-        Text(
-          value,
-          style: TextStyle(fontWeight: FontWeight.w800, color: tone.fg),
-        ),
-      ],
-    ),
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Stations
-// ---------------------------------------------------------------------------
 
 class _StationsTab extends StatelessWidget {
   const _StationsTab({required this.snap, required this.shell});
@@ -1197,16 +1040,6 @@ class _StationPage extends StatefulWidget {
 }
 
 class _StationPageState extends State<_StationPage> {
-  late final Future<List<Reading>> _feed = _load();
-
-  Future<List<Reading>> _load() async {
-    final s = widget.station;
-    // In the demo only BDR-0003 is a real station; the others are samples.
-    if (s.channel == null || (widget.shell._src.isDemo && s.id != DemoStore.stationId)) return const [];
-    final rs = await DemoStore.stationReadings(results: 24);
-    return rs.reversed.toList();
-  }
-
   @override
   Widget build(BuildContext context) {
     final snap = widget.shell._snap!;
@@ -1276,62 +1109,6 @@ class _StationPageState extends State<_StationPage> {
             ),
           ),
           const SizedBox(height: 14),
-          FutureBuilder<List<Reading>>(
-            future: _feed,
-            builder: (context, snap) {
-              final rs = snap.data ?? (farm?.latest == null ? const <Reading>[] : [farm!.latest!]);
-              if (snap.connectionState != ConnectionState.done) {
-                return const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator()),
-                );
-              }
-              final shown = rs.isEmpty && farm?.latest != null ? [farm!.latest!] : rs;
-              if (shown.isEmpty) {
-                return EmptyState(icon: Icons.sensors_off_outlined, title: context.tr('mg_no_reading'));
-              }
-              final time = DateFormat('d/M HH:mm', context.isAr ? 'ar' : 'en');
-              const h = TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: C.muted);
-              return DashCard(
-                title: context.tr('demo_recent'),
-                icon: Icons.list_alt,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    headingRowHeight: 34,
-                    dataRowMinHeight: 32,
-                    dataRowMaxHeight: 36,
-                    columnSpacing: 16,
-                    horizontalMargin: 4,
-                    columns: [
-                      DataColumn(label: Text(context.tr('demo_time'), style: h)),
-                      for (final c in ['pH', 'EC', 'N', 'P', 'K', '💧%', '°C', 'RH%'])
-                        DataColumn(label: Text(c, style: h), numeric: true),
-                    ],
-                    rows: [
-                      for (final r in shown.take(24))
-                        DataRow(
-                          cells: [
-                            DataCell(Text(time.format(r.ts), style: const TextStyle(fontSize: 12.5))),
-                            for (final v in [
-                              f1(r.ph),
-                              f1(r.ec),
-                              f0(r.n),
-                              f0(r.p),
-                              f0(r.k),
-                              f0(r.moisture),
-                              f1(r.temp),
-                              f0(r.humidity),
-                            ])
-                              DataCell(Text(v, style: const TextStyle(fontSize: 12.5))),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
         ],
       ),
     );

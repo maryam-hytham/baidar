@@ -9,8 +9,11 @@ import 'anim.dart';
 /// drifting clouds, rain, hills, date palms, a falaj with running water and a row of crops in the wind.
 /// The baidar's farm: the palms he climbs and the falaj he waters from.
 class FarmScene extends StatefulWidget {
-  const FarmScene({super.key, this.rain = false, this.cloudy = false, this.hour});
+  const FarmScene({super.key, this.rain = false, this.cloudy = false, this.hour, this.growth = 0.6});
   final bool rain, cloudy;
+
+  /// How far the season is (0 sown → 1 ready): the crops grow taller and turn golden.
+  final double growth;
 
   /// Hour of the day (0–23); null = now.
   final int? hour;
@@ -49,6 +52,7 @@ class _FarmSceneState extends State<FarmScene> with SingleTickerProviderStateMix
         rain: widget.rain,
         cloudy: widget.cloudy || widget.rain,
         rtl: Directionality.of(context) == TextDirection.rtl,
+        growth: widget.growth,
       ),
       child: const SizedBox.expand(),
     ),
@@ -58,11 +62,18 @@ class _FarmSceneState extends State<FarmScene> with SingleTickerProviderStateMix
 enum _Phase { morning, day, evening, night }
 
 class _ScenePainter extends CustomPainter {
-  _ScenePainter(this.anim, {required this.hour, required this.rain, required this.cloudy, required this.rtl})
-    : super(repaint: anim);
+  _ScenePainter(
+    this.anim, {
+    required this.hour,
+    required this.rain,
+    required this.cloudy,
+    required this.rtl,
+    this.growth = 0.6,
+  }) : super(repaint: anim);
   final Animation<double> anim;
   final int hour;
   final bool rain, cloudy, rtl;
+  final double growth;
 
   _Phase get phase => hour >= 5 && hour < 10
       ? _Phase.morning
@@ -226,20 +237,21 @@ class _ScenePainter extends CustomPainter {
     }
 
     // ---- A row of crops moving in the wind ----
+    final g = growth.clamp(0.0, 1.0);
     final stem = Paint()
-      ..color = shade(const Color(0xFF55692F))
+      ..color = shade(Color.lerp(const Color(0xFF7FA24A), const Color(0xFF55692F), g)!)
       ..strokeWidth = 1.6
       ..strokeCap = StrokeCap.round;
-    final head = Paint()..color = shade(C.sand);
+    final head = Paint()..color = shade(Color.lerp(const Color(0xFF8DB255), C.sand, ((g - 0.5) * 2).clamp(0.0, 1.0))!);
     const n = 34;
     for (var i = 0; i < n; i++) {
       final x = (i + 0.5) / n * w;
       final ground = h * 0.88 - 5 * math.sin(x / w * math.pi * 1.6 + 1.0) + 1;
-      final tall = 14.0 + (i * 7 % 5) * 2;
+      final tall = (4.0 + 12 * g) + (i * 7 % 5) * (0.6 + 1.4 * g);
       final sway = math.sin(2 * math.pi * (t * 4) + i * 0.45) * 3.2;
       final top = Offset(x + sway, ground - tall);
       canvas.drawLine(Offset(x, ground), top, stem);
-      canvas.drawOval(Rect.fromCenter(center: top, width: 3.6, height: 8), head);
+      if (g > 0.35) canvas.drawOval(Rect.fromCenter(center: top, width: 3.6 * g + 1, height: 8 * g + 1), head);
     }
 
     // ---- Rain ----
