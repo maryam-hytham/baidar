@@ -23,7 +23,6 @@ import '../widgets/reference_table.dart';
 import 'add_field_screen.dart';
 import 'alerts_screen.dart';
 import 'crop_screen.dart';
-import 'dashboard_screen.dart';
 import 'edit_field_screen.dart';
 import 'fertilizer_screen.dart';
 import 'field_info_screen.dart';
@@ -32,6 +31,7 @@ import 'irrigation_screen.dart';
 import 'pair_device_screen.dart';
 import 'shell.dart';
 import 'soil_health_screen.dart';
+import 'trends_screen.dart';
 import 'weather_screen.dart';
 
 /// Home: what the farmer should do today on the selected field.
@@ -895,7 +895,8 @@ class _LiveDashboardState extends State<_LiveDashboard> {
 
   void _load() {
     final f = widget.field;
-    _week = widget.history != null ? null : Db.readingsSince(f.id, DateTime.now().subtract(const Duration(days: 7)));
+    // The week before the newest reading, so a device that went quiet still shows its last week.
+    _week = widget.history != null ? null : Db.readingsSince(f.id, widget.reading.ts.subtract(const Duration(days: 7)));
     _rain = null;
     WeatherService.annualRain(f.lat, f.lng).then((v) {
       if (mounted && f.id == widget.field.id) setState(() => _rain = v);
@@ -919,7 +920,7 @@ class _LiveDashboardState extends State<_LiveDashboard> {
         crop: () => _push(CropScreen(fieldId: id)),
         weather: () => _push(WeatherScreen(fieldId: id)),
         readings: () => _push(ReadingsScreen(fieldId: id)),
-        moreCharts: () => _push(const DashboardScreen()),
+        moreCharts: () => _push(TrendsScreen(fieldId: id, fieldName: widget.field.name, until: widget.reading.ts)),
       ),
     );
   }

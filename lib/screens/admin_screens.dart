@@ -264,7 +264,7 @@ class _Overview extends StatelessWidget {
       onRefresh: shell._load,
       color: C.olive,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+        padding: _pagePad(context),
         children: [
           enter(DisplayTitle(context.tr('mg_overview_t1'), context.tr('mg_overview_t2'), 34)),
           const SizedBox(height: 4),
@@ -531,7 +531,7 @@ class _FarmersTabState extends State<_FarmersTab> {
       onRefresh: widget.shell._load,
       color: C.olive,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+        padding: _pagePad(context),
         children: [
           Row(
             children: [
@@ -932,7 +932,7 @@ class _StationsTab extends StatelessWidget {
       onRefresh: shell._load,
       color: C.olive,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+        padding: _pagePad(context),
         children: [
           Row(
             children: [
@@ -1247,4 +1247,11 @@ class _NewAdminDialogState extends State<_NewAdminDialog> {
       ),
     ],
   );
+}
+
+/// Page padding that keeps admin pages at a readable width on wide screens.
+EdgeInsets _pagePad(BuildContext context) {
+  final w = MediaQuery.sizeOf(context).width;
+  final side = w > 1280 ? (w - 1240) / 2 : 20.0;
+  return EdgeInsets.fromLTRB(side, 8, side, 28);
 }

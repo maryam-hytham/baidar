@@ -6,7 +6,6 @@ import '../logic/extra_analysis.dart';
 import '../models/models.dart';
 import '../logic/ml.dart';
 import 'demo_store.dart';
-import 'sms.dart';
 import 'weather.dart';
 
 class DeviceTakenException implements Exception {}
@@ -88,16 +87,6 @@ class Db {
     }
     await userDoc.set(data, SetOptions(merge: true));
   }
-
-  /// Saves the phone number and SMS settings. [phone] must already be in +CCNNNNNNNN form (or null to remove it).
-  static Future<void> saveSmsSettings({required String? phone, required bool smsAlerts, required String lang}) async =>
-      _d != null
-      ? updateProfile({'phone': phone, 'smsAlerts': phone != null && smsAlerts, 'smsLang': lang})
-      : await userDoc.set({
-          'phone': phone ?? FieldValue.delete(),
-          'smsAlerts': phone != null && smsAlerts,
-          'smsLang': lang,
-        }, SetOptions(merge: true));
 
   static Future<void> sendFeedback(String text, String locale) async => _d != null
       ? null
@@ -322,7 +311,6 @@ class Db {
       }
       await batch.commit();
     }
-    await SmsAlerts.onNewReadings(f, rs, weather);
   }
 
   static Future<void> sendTestReading(String fieldId) async {

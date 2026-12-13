@@ -155,12 +155,7 @@ class FarmDashboard extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _SectionLabel(
-              icon: Icons.auto_awesome_rounded,
-              title: context.tr('dash_models_title'),
-              sub: context.tr('dash_live_sub', {'t': timeAgo(context, r.ts)}),
-              live: r.fresh,
-            ),
+            _SectionLabel(icon: Icons.auto_awesome_rounded, title: context.tr('dash_models_title'), live: r.fresh),
             const SizedBox(height: 10),
             Wrap(spacing: 14, runSpacing: 14, children: [for (final m in models) cell(w, m)]),
             const SizedBox(height: 18),
@@ -317,9 +312,9 @@ class _ReadingsFoldState extends State<_ReadingsFold> {
 // ---------------------------------------------------------------------------
 
 class _SectionLabel extends StatelessWidget {
-  const _SectionLabel({required this.icon, required this.title, required this.sub, this.live = false});
+  const _SectionLabel({required this.icon, required this.title, this.live = false});
   final IconData icon;
-  final String title, sub;
+  final String title;
   final bool live;
   @override
   Widget build(BuildContext context) => Row(
@@ -328,15 +323,6 @@ class _SectionLabel extends StatelessWidget {
       const SizedBox(width: 8),
       Text(title, style: headStyle(context.isAr, size: 21)),
       if (live) ...[const SizedBox(width: 8), const _LiveDot()],
-      const SizedBox(width: 10),
-      Expanded(
-        child: Text(
-          sub,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: C.muted, fontSize: 13),
-        ),
-      ),
     ],
   );
 }
@@ -868,7 +854,6 @@ class _WaterCard extends StatelessWidget {
   final VoidCallback? onWhy;
   @override
   Widget build(BuildContext context) {
-    final m = moistureLevel(reading);
     final level = irr?.level;
     final headline = switch (level) {
       null => context.tr('dash_loading_model'),
@@ -913,11 +898,7 @@ class _WaterCard extends StatelessWidget {
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(headline, style: headStyle(context.isAr, size: 20, color: C.text)),
-                    const SizedBox(height: 6),
-                    _Chip(context.tr(m.$1), m.$2),
-                  ],
+                  children: [Text(headline, style: headStyle(context.isAr, size: 20, color: C.text))],
                 ),
               ),
             ],

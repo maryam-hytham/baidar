@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -601,17 +602,24 @@ class PageBody extends StatelessWidget {
                 : null,
           ),
           Expanded(
-            child: onRefresh == null
-                ? ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 28), children: children)
-                : RefreshIndicator(
-                    onRefresh: onRefresh!,
-                    color: C.olive,
-                    child: ListView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-                      children: children,
-                    ),
-                  ),
+            // On wide screens the content stays at a readable width, centred.
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final side = math.max(20.0, (box.maxWidth - 1240) / 2);
+                final pad = EdgeInsets.fromLTRB(side, 8, side, 28);
+                return onRefresh == null
+                    ? ListView(padding: pad, children: children)
+                    : RefreshIndicator(
+                        onRefresh: onRefresh!,
+                        color: C.olive,
+                        child: ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: pad,
+                          children: children,
+                        ),
+                      );
+              },
+            ),
           ),
         ],
       ),

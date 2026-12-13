@@ -55,7 +55,10 @@ class MoistureGauge extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
           decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(99)),
-          child: Text(context.tr(key), style: TextStyle(fontWeight: FontWeight.w800, color: color)),
+          child: Text(
+            context.tr(key),
+            style: TextStyle(fontWeight: FontWeight.w800, color: color),
+          ),
         ),
       ],
     );

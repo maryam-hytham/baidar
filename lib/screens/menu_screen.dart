@@ -6,9 +6,7 @@ import '../l10n/strings.dart';
 import '../logic/analysis.dart';
 import '../logic/extra_analysis.dart';
 import '../logic/ml.dart';
-import '../logic/phone.dart';
 import '../services/db.dart';
-import '../services/sms.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -368,63 +366,14 @@ class _MenuScreenState extends State<MenuScreen> {
   }
 }
 
-/// Notification choices and the phone number for urgent SMS alerts.
-class _NotifyCard extends StatefulWidget {
+/// Which in-app notifications to get.
+class _NotifyCard extends StatelessWidget {
   const _NotifyCard({required this.profile});
   final Map<String, dynamic> profile;
-  @override
-  State<_NotifyCard> createState() => _NotifyCardState();
-}
-
-class _NotifyCardState extends State<_NotifyCard> {
-  late final _phone = TextEditingController(text: widget.profile['phone'] as String? ?? '');
-  late bool _sms = widget.profile['smsAlerts'] == true;
-  bool _busy = false;
-
-  @override
-  void dispose() {
-    _phone.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final raw = _phone.text.trim();
-    final phone = raw.isEmpty ? null : normalizePhone(raw);
-    if (raw.isNotEmpty && phone == null) {
-      toast(context, context.tr('err_phone'));
-      return;
-    }
-    if (_sms && phone == null) {
-      toast(context, context.tr('sms_needs_phone'));
-      return;
-    }
-    setState(() => _busy = true);
-    try {
-      await Db.saveSmsSettings(phone: phone, smsAlerts: _sms, lang: context.read<AppState>().locale);
-      _phone.text = phone ?? '';
-      if (mounted) toast(context, context.tr('phone_saved'));
-    } catch (_) {
-      if (mounted) toast(context, context.tr('err_generic'));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _test() async {
-    setState(() => _busy = true);
-    try {
-      final ok = await SmsAlerts.sendTest();
-      if (mounted) toast(context, context.tr(ok ? 'sms_test_queued' : 'sms_needs_phone'));
-    } catch (_) {
-      if (mounted) toast(context, context.tr('err_generic'));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
-    final p = widget.profile;
+    final p = profile;
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -443,37 +392,11 @@ class _NotifyCardState extends State<_NotifyCard> {
             onChanged: (v) => Db.updateProfile({'dailyRecs': v}),
             title: Text(context.tr('daily_recs'), style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
-          const Divider(height: 24),
-          TextField(
-            controller: _phone,
-            keyboardType: TextInputType.phone,
-            textDirection: TextDirection.ltr,
-            decoration: InputDecoration(
-              labelText: context.tr('phone_number'),
-              hintText: '+968 9XXX XXXX',
-              prefixIcon: const Icon(Icons.phone_iphone_rounded),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(context.tr('phone_help'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            secondary: const _IconChip(Icons.sms_rounded, bg: Color(0xFFE3EEF3), fg: C.irrFg),
-            title: Text(context.tr('sms_alerts_toggle'), style: const TextStyle(fontWeight: FontWeight.w600)),
-            value: _sms,
-            onChanged: (v) => setState(() => _sms = v),
-          ),
-          Text(context.tr('sms_note'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
-          gap12,
-          FilledButton(onPressed: _busy ? null : _save, child: Text(context.tr('save'))),
-          gap8,
-          OutlinedButton(onPressed: _busy ? null : _test, child: Text(context.tr('sms_test'))),
         ],
       ),
     );
   }
 }
-
 
 /// A soft rounded square with an icon, used to lead settings rows.
 class _IconChip extends StatelessWidget {
