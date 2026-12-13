@@ -8,6 +8,7 @@ import '../services/db.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'demo_screen.dart';
 
 final _emailRe = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
@@ -201,6 +202,12 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
                     )
                   : Text(context.tr('log_in')),
+            ),
+            gap12,
+            OutlinedButton.icon(
+              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DemoScreen())),
+              icon: const Icon(Icons.play_circle_outline),
+              label: Text(context.tr('demo_btn')),
             ),
           ],
         ),

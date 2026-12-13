@@ -14,6 +14,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/result_cards.dart';
+import 'dashboard_screen.dart';
 
 /// Admin Test lab. Who can open it is decided by the `admins` collection (see firestore.rules).
 /// Tab 1 runs the REAL app on a test field of the admin's own account with simulated readings.
@@ -206,6 +207,12 @@ class _ScenariosState extends State<_Scenarios> {
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
+  /// The detailed charts page (no longer a tab: Home is the dashboard now).
+  void _openDashboard() {
+    context.read<AppState>().selectField(_fieldId);
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DashboardScreen()));
+  }
+
   Widget _step(String key) => Padding(
     padding: const EdgeInsets.only(top: 16, bottom: 8),
     child: Text(context.tr(key), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
@@ -253,8 +260,8 @@ class _ScenariosState extends State<_Scenarios> {
           runSpacing: 8,
           children: [
             FilledButton.tonal(onPressed: has ? () => _openApp(0) : null, child: Text(context.tr('adm_open_home'))),
-            FilledButton.tonal(onPressed: has ? () => _openApp(1) : null, child: Text(context.tr('adm_open_dash'))),
-            FilledButton.tonal(onPressed: has ? () => _openApp(4) : null, child: Text(context.tr('adm_open_history'))),
+            FilledButton.tonal(onPressed: has ? () => _openDashboard() : null, child: Text(context.tr('adm_open_dash'))),
+            FilledButton.tonal(onPressed: has ? () => _openApp(3) : null, child: Text(context.tr('adm_open_history'))),
           ],
         ),
         _step('adm_step_clean'),

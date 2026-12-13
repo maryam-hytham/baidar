@@ -18,7 +18,6 @@ import '../theme.dart';
 import '../widgets/ai_cards.dart';
 import '../widgets/common.dart';
 import '../widgets/visuals.dart';
-import 'shell.dart';
 
 /// Farm dashboard: key numbers for the selected field and charts of its readings over time.
 class DashboardScreen extends StatefulWidget {
@@ -36,7 +35,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final selectedId = context.select<AppState, String?>((a) => a.selectedFieldId);
     return Scaffold(
       body: PageBody(
-        onMenu: () => openMenu(context),
+        showBack: true,
         children: [
           DisplayTitle(context.tr('dash_t1'), context.tr('dash_t2')),
           gap12,
@@ -54,7 +53,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       EmptyState(icon: Icons.insights_outlined, title: context.tr('no_fields_title')),
                       gap12,
                       OutlinedButton.icon(
-                        onPressed: () => context.read<AppState>().setTab(2),
+                        onPressed: () => context.read<AppState>().setTab(1),
                         icon: const Icon(Icons.edit_note_outlined),
                         label: Text(context.tr('try_manual')),
                       ),

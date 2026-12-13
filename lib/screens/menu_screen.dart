@@ -13,6 +13,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'admin_tester_screen.dart';
+import 'demo_screen.dart';
 import 'fields_screen.dart' show confirm;
 import 'history_screen.dart' show exportHistoryCsv;
 
@@ -178,6 +179,20 @@ class _MenuScreenState extends State<MenuScreen> {
                 ],
               );
             },
+          ),
+          _section(
+            'demo_title',
+            Icons.play_circle_outline,
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: const Icon(Icons.groups_2_outlined, color: C.olive),
+                title: Text(context.tr('demo_btn'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(context.tr('demo_sub')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DemoScreen())),
+              ),
+            ),
           ),
           _section(
             'data_privacy',
