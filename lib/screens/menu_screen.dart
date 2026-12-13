@@ -16,7 +16,6 @@ import 'admin_tester_screen.dart';
 import 'demo_screen.dart';
 import 'history_screen.dart';
 import 'fields_screen.dart' show confirm;
-import 'history_screen.dart' show exportHistoryCsv;
 
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});

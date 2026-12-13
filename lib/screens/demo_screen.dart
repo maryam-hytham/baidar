@@ -263,6 +263,18 @@ class _DemoFarmerScreenState extends State<DemoFarmerScreen> with _LiveDemo {
                     child: Stack(
                       children: [
                         FarmScene(rain: (d.weather?.rainToday ?? 0) >= 1),
+                        const Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: AlignmentDirectional.centerStart,
+                                end: AlignmentDirectional.centerEnd,
+                                colors: [Color(0x8C2A2E22), Color(0x002A2E22)],
+                                stops: [0, 0.75],
+                              ),
+                            ),
+                          ),
+                        ),
                         PositionedDirectional(
                           start: 18,
                           top: 16,
