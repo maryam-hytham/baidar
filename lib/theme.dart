@@ -133,7 +133,16 @@ ThemeData buildTheme(bool ar) {
       fillColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? C.olive : null),
     ),
     switchTheme: SwitchThemeData(
-      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? C.olive : null),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? C.olive : const Color(0xFFE9E5D6),
+      ),
+      trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
+      thumbColor: WidgetStateProperty.all(Colors.white),
+      thumbIcon: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? const Icon(Icons.check_rounded, size: 16, color: C.olive)
+            : const Icon(Icons.close_rounded, size: 16, color: C.muted),
+      ),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       backgroundColor: C.olive,

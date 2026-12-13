@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
@@ -532,7 +533,17 @@ class _FarmersTabState extends State<_FarmersTab> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
         children: [
-          DisplayTitle(context.tr('mg_farmers'), null, 34),
+          Row(
+            children: [
+              Expanded(child: DisplayTitle(context.tr('mg_farmers'), null, 34)),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+                onPressed: () => newAdmin(context, widget.shell),
+                icon: const Icon(Icons.admin_panel_settings_outlined),
+                label: Text(context.tr('mg_new_admin')),
+              ),
+            ],
+          ),
           const SizedBox(height: 10),
           TextField(
             decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: context.tr('mg_search')),
@@ -1113,4 +1124,127 @@ class _StationPageState extends State<_StationPage> {
       ),
     );
   }
+}
+
+/// Opens the "new admin account" form; on success the list reloads.
+Future<void> newAdmin(BuildContext context, _AdminShellState shell) async {
+  final made = await showDialog<bool>(
+    context: context,
+    builder: (_) => _NewAdminDialog(src: shell._src),
+  );
+  if (made == true) {
+    if (context.mounted) toast(context, context.tr('mg_admin_made'));
+    await shell._load();
+  }
+}
+
+class _NewAdminDialog extends StatefulWidget {
+  const _NewAdminDialog({required this.src});
+  final AdminSource src;
+  @override
+  State<_NewAdminDialog> createState() => _NewAdminDialogState();
+}
+
+class _NewAdminDialogState extends State<_NewAdminDialog> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController(), _email = TextEditingController(), _pw = TextEditingController();
+  bool _busy = false, _hide = true;
+  String? _err;
+
+  Future<void> _save() async {
+    if (!_form.currentState!.validate()) return;
+    setState(() {
+      _busy = true;
+      _err = null;
+    });
+    try {
+      await widget.src.createAdmin(_name.text, _email.text, _pw.text);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      final code = e is FirebaseAuthException ? e.code : (e is StateError ? 'email-already-in-use' : '');
+      setState(() {
+        _busy = false;
+        _err = context.tr(switch (code) {
+          'email-already-in-use' => 'mg_err_exists',
+          'invalid-email' => 'mg_err_email',
+          'weak-password' => 'mg_err_weak',
+          _ => 'mg_failed',
+        });
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    icon: const CircleAvatar(
+      radius: 26,
+      backgroundColor: C.cropBg,
+      child: Icon(Icons.admin_panel_settings_rounded, color: C.olive, size: 28),
+    ),
+    title: Text(context.tr('mg_new_admin_t')),
+    content: Form(
+      key: _form,
+      child: SizedBox(
+        width: 360,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(context.tr('mg_new_admin_sub'), style: const TextStyle(color: C.muted, fontSize: 13)),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _name,
+              decoration: InputDecoration(
+                labelText: context.tr('full_name'),
+                prefixIcon: const Icon(Icons.person_outline),
+              ),
+              validator: (v) => (v ?? '').trim().isEmpty ? context.tr('err_required') : null,
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _email,
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(labelText: context.tr('email'), prefixIcon: const Icon(Icons.mail_outline)),
+              validator: (v) =>
+                  RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch((v ?? '').trim()) ? null : context.tr('mg_err_email'),
+            ),
+            const SizedBox(height: 10),
+            TextFormField(
+              controller: _pw,
+              obscureText: _hide,
+              decoration: InputDecoration(
+                labelText: context.tr('password'),
+                prefixIcon: const Icon(Icons.lock_outline),
+                suffixIcon: IconButton(
+                  icon: Icon(_hide ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                  onPressed: () => setState(() => _hide = !_hide),
+                ),
+              ),
+              validator: (v) => (v ?? '').length < 6 ? context.tr('mg_err_weak') : null,
+            ),
+            if (_err != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _err!,
+                style: const TextStyle(color: DashC.bad, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: Text(context.tr('cancel'))),
+      FilledButton.icon(
+        style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+        onPressed: _busy ? null : _save,
+        icon: _busy
+            ? const SizedBox.square(
+                dimension: 18,
+                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+              )
+            : const Icon(Icons.check_rounded),
+        label: Text(context.tr('mg_create')),
+      ),
+    ],
+  );
 }

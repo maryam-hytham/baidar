@@ -12,6 +12,7 @@ import '../services/sms.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/farm_dashboard.dart' show DashC;
 import 'admin_tester_screen.dart';
 import 'demo_screen.dart';
 import 'history_screen.dart';
@@ -428,32 +429,37 @@ class _NotifyCardState extends State<_NotifyCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CheckboxListTile(
+          SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
+            secondary: _IconChip(Icons.notification_important_rounded, bg: DashC.badSoft, fg: DashC.bad),
             value: p['urgentAlerts'] != false,
-            onChanged: (v) => Db.updateProfile({'urgentAlerts': v ?? true}),
-            title: Text(context.tr('urgent_alerts')),
+            onChanged: (v) => Db.updateProfile({'urgentAlerts': v}),
+            title: Text(context.tr('urgent_alerts'), style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
-          CheckboxListTile(
+          SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
+            secondary: _IconChip(Icons.tips_and_updates_rounded, bg: C.cropBg, fg: C.olive),
             value: p['dailyRecs'] != false,
-            onChanged: (v) => Db.updateProfile({'dailyRecs': v ?? true}),
-            title: Text(context.tr('daily_recs')),
+            onChanged: (v) => Db.updateProfile({'dailyRecs': v}),
+            title: Text(context.tr('daily_recs'), style: const TextStyle(fontWeight: FontWeight.w600)),
           ),
           const Divider(height: 24),
           TextField(
             controller: _phone,
             keyboardType: TextInputType.phone,
             textDirection: TextDirection.ltr,
-            decoration: InputDecoration(labelText: context.tr('phone_number'), hintText: '+968 9XXX XXXX'),
+            decoration: InputDecoration(
+              labelText: context.tr('phone_number'),
+              hintText: '+968 9XXX XXXX',
+              prefixIcon: const Icon(Icons.phone_iphone_rounded),
+            ),
           ),
           const SizedBox(height: 6),
           Text(context.tr('phone_help'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: Text(context.tr('sms_alerts_toggle')),
+            secondary: const _IconChip(Icons.sms_rounded, bg: Color(0xFFE3EEF3), fg: C.irrFg),
+            title: Text(context.tr('sms_alerts_toggle'), style: const TextStyle(fontWeight: FontWeight.w600)),
             value: _sms,
             onChanged: (v) => setState(() => _sms = v),
           ),
@@ -466,4 +472,19 @@ class _NotifyCardState extends State<_NotifyCard> {
       ),
     );
   }
+}
+
+
+/// A soft rounded square with an icon, used to lead settings rows.
+class _IconChip extends StatelessWidget {
+  const _IconChip(this.icon, {required this.bg, required this.fg});
+  final IconData icon;
+  final Color bg, fg;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 40,
+    height: 40,
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+    child: Icon(icon, color: fg, size: 22),
+  );
 }

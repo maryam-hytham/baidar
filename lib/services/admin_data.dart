@@ -1,5 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart' hide Field;
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+
+import '../firebase_options.dart';
 
 import '../logic/analysis.dart';
 import '../logic/extra_analysis.dart';
@@ -101,6 +104,9 @@ abstract class AdminSource {
   Future<void> unpair(StationRow s);
   Future<void> addStation(String id, String? channel);
 
+  /// Makes a new admin account (email + password), without signing the current admin out.
+  Future<void> createAdmin(String name, String email, String password);
+
   static AdminSource get current => Db.demo?.admin ?? FireAdmin();
 }
 
@@ -187,5 +193,33 @@ class FireAdmin implements AdminSource {
     final doc = _fs.collection('stations').doc(id);
     if ((await doc.get()).exists) throw StateError('exists');
     await doc.set({'channelId': channel});
+  }
+
+  @override
+  Future<void> createAdmin(String name, String email, String password) async {
+    final mail = email.trim().toLowerCase();
+    // A second Firebase app makes the account, so this admin stays signed in on the main one.
+    final app = await Firebase.initializeApp(
+      name: 'admin-maker-${DateTime.now().millisecondsSinceEpoch}',
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+    try {
+      final auth = FirebaseAuth.instanceFor(app: app);
+      final cred = await auth.createUserWithEmailAndPassword(email: mail, password: password);
+      await cred.user?.updateDisplayName(name.trim());
+      // The new account writes its own profile (the rules let only the owner create it).
+      await FirebaseFirestore.instanceFor(app: app).collection('users').doc(cred.user!.uid).set({
+        'name': name.trim(),
+        'email': mail,
+        'urgentAlerts': true,
+        'dailyRecs': true,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      await auth.signOut();
+      // This admin lists it as an admin.
+      await _fs.collection('admins').doc(mail).set({'addedAt': FieldValue.serverTimestamp()});
+    } finally {
+      await app.delete();
+    }
   }
 }

@@ -517,4 +517,14 @@ class DemoAdmin implements AdminSource {
     if (_stations.any((s) => s.id == id)) throw StateError('exists');
     _stations = [..._stations, StationRow(id: id, channel: channel)];
   }
+
+  @override
+  Future<void> createAdmin(String name, String email, String password) async {
+    final mail = email.trim().toLowerCase();
+    if (_users.any((u) => u.email.toLowerCase() == mail)) throw StateError('exists');
+    _users = [
+      ..._users,
+      AdminUser(id: 'a${_users.length + 1}', name: name.trim(), email: mail, joined: DateTime.now(), admin: true),
+    ];
+  }
 }

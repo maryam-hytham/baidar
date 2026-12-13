@@ -34,21 +34,30 @@ class MoistureGauge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (key, color) = _word;
-    return SizedBox(
-      height: 150,
-      child: Stack(
-        alignment: Alignment.bottomCenter,
-        children: [
-          Positioned.fill(child: CustomPaint(painter: _GaugePainter(value, _zones))),
-          Column(
-            mainAxisSize: MainAxisSize.min,
+    // The arc on top, the number inside it, the word under it: nothing overlaps on any width.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 128,
+          child: Stack(
+            alignment: Alignment.bottomCenter,
             children: [
-              Text('${value.round()}%', style: headStyle(context.isAr, size: 44, color: C.text)),
-              Text(context.tr(key), style: headStyle(context.isAr, size: 22, color: color)),
+              Positioned.fill(child: CustomPaint(painter: _GaugePainter(value, _zones))),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text('${value.round()}%', style: headStyle(context.isAr, size: 34, color: C.text)),
+              ),
             ],
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(99)),
+          child: Text(context.tr(key), style: TextStyle(fontWeight: FontWeight.w800, color: color)),
+        ),
+      ],
     );
   }
 }
@@ -60,8 +69,8 @@ class _GaugePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size s) {
-    final r = math.min(s.width / 2, s.height * 0.95) - 14;
-    final center = Offset(s.width / 2, s.height * 0.98);
+    final r = math.min(s.width / 2 - 14, s.height - 14);
+    final center = Offset(s.width / 2, s.height - 4);
     final rect = Rect.fromCircle(center: center, radius: r);
     for (final (a, b, c) in zones) {
       canvas.drawArc(
@@ -72,15 +81,16 @@ class _GaugePainter extends CustomPainter {
         Paint()
           ..color = c
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 18,
+          ..strokeWidth = 14
+          ..strokeCap = StrokeCap.round,
       );
     }
     final ang = math.pi + value.clamp(0, 100) / 100 * math.pi;
     final p = center + Offset(math.cos(ang), math.sin(ang)) * r;
-    canvas.drawCircle(p, 12, Paint()..color = Colors.white);
+    canvas.drawCircle(p, 10, Paint()..color = Colors.white);
     canvas.drawCircle(
       p,
-      12,
+      10,
       Paint()
         ..color = C.text
         ..style = PaintingStyle.stroke

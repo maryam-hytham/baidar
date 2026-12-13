@@ -27,6 +27,7 @@ import 'dashboard_screen.dart';
 import 'edit_field_screen.dart';
 import 'fertilizer_screen.dart';
 import 'field_info_screen.dart';
+import 'fields_screen.dart' show confirm;
 import 'irrigation_screen.dart';
 import 'pair_device_screen.dart';
 import 'shell.dart';
@@ -276,6 +277,7 @@ class HomeContent extends StatelessWidget {
           enter(_FieldChips(fields: fields, selectedId: field.id, onAdd: () => _push(context, const AddFieldScreen()))),
           gap12,
         ],
+        if (hasDevice || r != null) ...[enter(_DeviceBar(field: field, device: device)), gap12],
 
         // ---------- No data yet ----------
         if (r == null && !hasDevice)
@@ -926,4 +928,206 @@ class _LiveDashboardState extends State<_LiveDashboard> {
   Widget build(BuildContext context) => widget.history != null
       ? _board(widget.history!)
       : StreamBuilder<List<Reading>>(stream: _week, builder: (context, snap) => _board(snap.data ?? const []));
+}
+
+void _go(BuildContext context, Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+
+/// The field's device at a glance: online or not, when it last sent, and pair / unpair from a sheet.
+class _DeviceBar extends StatelessWidget {
+  const _DeviceBar({required this.field, required this.device});
+  final Field field;
+  final Device? device;
+
+  void _sheet(BuildContext context, Device d) => showModalBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    showDragHandle: true,
+    backgroundColor: Colors.white,
+    builder: (sheet) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                _DeviceIcon(online: d.online, size: 52),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(d.id, style: headStyle(context.isAr, size: 20)),
+                      Text(
+                        '${context.tr(d.online ? 'device_online' : 'device_offline')} · ${context.tr('device_seen', {'t': timeAgo(context, d.lastSeen)})}',
+                        style: const TextStyle(color: C.muted),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            if (!d.isThingSpeak)
+              ListTile(
+                leading: const Icon(Icons.science_outlined, color: C.olive),
+                title: Text(context.tr('send_test_reading')),
+                onTap: () async {
+                  Navigator.pop(sheet);
+                  await Db.sendTestReading(field.id);
+                  if (context.mounted) toast(context, context.tr('test_sent'));
+                },
+              ),
+            ListTile(
+              leading: const Icon(Icons.qr_code_scanner_rounded, color: C.olive),
+              title: Text(context.tr('device_other')),
+              onTap: () {
+                Navigator.pop(sheet);
+                _go(context, PairDeviceScreen(fieldId: field.id));
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.link_off_rounded, color: DashC.bad),
+              title: Text(context.tr('unpair'), style: const TextStyle(color: DashC.bad)),
+              onTap: () async {
+                Navigator.pop(sheet);
+                if (!await confirm(context, context.tr('unpair_q'), context.tr('unpair'))) return;
+                try {
+                  await Db.unpairDevice(d);
+                } catch (_) {
+                  if (context.mounted) toast(context, context.tr('err_generic'));
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final d = device;
+    final none = field.deviceId == null;
+    final online = d?.online ?? false;
+    final tint = none ? C.cropBg : (online ? DashC.greenSoft : DashC.warnSoft);
+    return Material(
+      color: tint,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: none || d == null ? () => _go(context, PairDeviceScreen(fieldId: field.id)) : () => _sheet(context, d),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Row(
+            children: [
+              _DeviceIcon(online: online, none: none),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      none
+                          ? context.tr('device_bar_none')
+                          : '${field.deviceId} · ${context.tr(online ? 'device_online' : 'device_offline')}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    if (!none && d?.lastSeen != null)
+                      Text(
+                        context.tr('device_seen', {'t': timeAgo(context, d!.lastSeen)}),
+                        style: const TextStyle(fontSize: 12.5, color: C.muted),
+                      ),
+                  ],
+                ),
+              ),
+              if (none)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 38),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                  ),
+                  onPressed: () => _go(context, PairDeviceScreen(fieldId: field.id)),
+                  icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
+                  label: Text(context.tr('device_bar_pair')),
+                )
+              else
+                const Icon(Icons.tune_rounded, color: C.muted),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A round device badge with a pulsing ring while it is online.
+class _DeviceIcon extends StatefulWidget {
+  const _DeviceIcon({required this.online, this.none = false, this.size = 40});
+  final bool online, none;
+  final double size;
+  @override
+  State<_DeviceIcon> createState() => _DeviceIconState();
+}
+
+class _DeviceIconState extends State<_DeviceIcon> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.online && !reduceMotion(context)) {
+      if (!_c.isAnimating) _c.repeat();
+    } else {
+      _c.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final col = widget.none ? C.olive : (widget.online ? DashC.green : DashC.warn);
+    final s = widget.size;
+    return SizedBox.square(
+      dimension: s,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, child) => Stack(
+          alignment: Alignment.center,
+          children: [
+            if (widget.online)
+              Container(
+                width: s * (0.7 + 0.3 * _c.value),
+                height: s * (0.7 + 0.3 * _c.value),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: col.withValues(alpha: 0.25 * (1 - _c.value)),
+                ),
+              ),
+            child!,
+          ],
+        ),
+        child: Container(
+          width: s * 0.72,
+          height: s * 0.72,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white,
+            border: Border.all(color: col, width: 1.6),
+          ),
+          child: Icon(
+            widget.none ? Icons.sensors_rounded : (widget.online ? Icons.sensors_rounded : Icons.sensors_off_rounded),
+            color: col,
+            size: s * 0.38,
+          ),
+        ),
+      ),
+    );
+  }
 }
