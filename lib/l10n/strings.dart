@@ -1640,4 +1640,25 @@ const Map<String, (String, String)> _strings = {
   ),
   'mg_online': ('Online', 'متصلة'),
   'mg_offline': ('Offline', 'غير متصلة'),
+  'dash_more': ('More', 'المزيد'),
+  'dash_less': ('Less', 'أقل'),
+  'dash_main_reason': ('mainly because {f}', 'أهم سبب: {f}'),
+  'dash_models_title': ('Your four advisors', 'نماذجك الأربعة'),
+  'dash_readings_fold': ('Readings and charts', 'القراءات والرسوم'),
+  'irr_short_none': ('the soil is wet enough ({m}%).', 'التربة رطبة كفاية ({m}%).'),
+  'irr_short_low': ('soil water is {m}% and going down.', 'ماء التربة {m}% ويتناقص.'),
+  'irr_short_medium': (
+    'soil water is {m}%, close to the thirst line (20%).',
+    'ماء التربة {m}%، قريب من حد العطش (20%).',
+  ),
+  'irr_short_urgent': (
+    'soil water is {m}%, below 20%: the crop is close to wilting.',
+    'ماء التربة {m}%، أقل من 20%: المحصول قريب من الذبول.',
+  ),
+  'fert_short_locked': (
+    'soil water is only {m}%. Fertilizer on dry soil burns the roots, so water first.',
+    'ماء التربة {m}% فقط. السماد على تربة جافة يحرق الجذور، لذلك اسقِ أولاً.',
+  ),
+  'fert_todo': ('Use {f}, spread evenly and water lightly after.', 'استخدم {f}، وزّعه بالتساوي ثم اسقِ رية خفيفة.'),
+  'crop_todo': ('{c} suits this soil and weather best.', '{c} هو الأنسب لهذه التربة والطقس.'),
 };

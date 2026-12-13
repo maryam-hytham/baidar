@@ -236,7 +236,6 @@ class HomeContent extends StatelessWidget {
     final r = reading;
     final device = devices.where((d) => d.id == field.deviceId).firstOrNull;
     final hasDevice = field.deviceId != null;
-    final stale = r != null && !r.fresh && !r.manual; // the device went quiet
     final a = r == null ? null : analyze(field, r, weather);
     final warnings = alertsFor(
       field,
@@ -245,8 +244,6 @@ class HomeContent extends StatelessWidget {
       weather,
     ).where((x) => x.warning && !_shownElsewhere.contains(x.titleKey)).toList();
     final all = r == null ? const <_HomeAlert>[] : _alerts(context, a, warnings);
-    // Today's tasks as in the earlier versions: watering, fertilizer, then every warning.
-    final alerts = all;
     final raining = (weather?.rainToday ?? 0) >= 1;
 
     // Read-aloud: the field, then today's alerts in order.
@@ -261,35 +258,22 @@ class HomeContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        enter(_Greeting(speech: spoken, rain: raining, cloudy: (weather?.days.firstOrNull?.code ?? 0) >= 3)),
+        enter(
+          _Greeting(
+            speech: spoken,
+            rain: raining,
+            cloudy: (weather?.days.firstOrNull?.code ?? 0) >= 3,
+            field: field,
+            weather: weather,
+            onWeather: () => _push(context, WeatherScreen(fieldId: field.id)),
+            onSeason: () => _push(context, FieldInfoScreen(fieldId: field.id)),
+          ),
+        ),
         gap12,
         if (fields.length > 1) ...[
           enter(_FieldChips(fields: fields, selectedId: field.id, onAdd: () => _push(context, const AddFieldScreen()))),
           gap12,
         ],
-
-        if (stale) ...[
-          InfoBanner(
-            context.tr('offline_banner', {'d': fmtDate(context, r.ts), 't': timeAgo(context, r.ts)}),
-            tone: Tone.warn,
-            icon: Icons.cloud_off_outlined,
-          ),
-          gap12,
-        ],
-
-        // ---------- 1. Today's alerts (tap one to see why) ----------
-        if (alerts.isNotEmpty) ...[enter(_TodayAlerts(key: ValueKey(field.id), alerts: alerts)), gap12],
-
-        // ---------- 2. The field ----------
-        enter(
-          _FieldStrip(
-            field: field,
-            device: device,
-            reading: r,
-            onTap: () => _push(context, FieldInfoScreen(fieldId: field.id)),
-          ),
-        ),
-        gap12,
 
         // ---------- No data yet ----------
         if (r == null && !hasDevice)
@@ -337,184 +321,20 @@ class _HomeAlert {
   final bool info;
 }
 
-/// "Today's alerts": one row per alert, most urgent first. Each opens the page that explains why.
-class _TodayAlerts extends StatelessWidget {
-  const _TodayAlerts({super.key, required this.alerts});
-  final List<_HomeAlert> alerts;
-  static const _max = 4;
-
-  @override
-  Widget build(BuildContext context) {
-    final shown = alerts.take(_max).toList();
-    final extra = alerts.length - shown.length;
-    final urgent = alerts.where((t) => !t.info && (t.tone == Tone.bad || t.tone == Tone.warn)).length;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 10, 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 4, bottom: 4),
-            child: Row(
-              children: [
-                _PulseDot(color: urgent == 0 ? Tone.good.fg : Tone.bad.fg, pulse: urgent > 0),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    context.tr('today_alerts'),
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                  ),
-                ),
-                StatusChip(
-                  urgent == 0 ? context.tr('all_good_short') : context.tr('need_attention_x', {'x': urgent}),
-                  urgent == 0 ? Tone.good : Tone.warn,
-                ),
-              ],
-            ),
-          ),
-          for (var i = 0; i < shown.length; i++) ...[
-            if (i > 0) const Divider(height: 1, color: C.line, indent: 46),
-            FadeSlideIn(
-              delay: Duration(milliseconds: 160 + 90 * i),
-              offset: 10,
-              child: _AlertRow(alert: shown[i], rtl: rtl),
-            ),
-          ],
-          if (extra > 0)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: TextButton(
-                onPressed: () => openNotifications(context),
-                style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
-                child: Text(context.tr('more_x', {'n': extra})),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AlertRow extends StatelessWidget {
-  const _AlertRow({required this.alert, required this.rtl});
-  final _HomeAlert alert;
-  final bool rtl;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = alert;
-    return Pressable(
-      onTap: t.onTap,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: t.onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(color: t.tone.bg, borderRadius: BorderRadius.circular(11)),
-                child: Icon(t.icon, size: 20, color: t.tone.fg),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      t.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13.5,
-                        height: 1.25,
-                        color: t.info ? C.muted : C.text,
-                      ),
-                    ),
-                    if (t.sub != null)
-                      Text(
-                        t.sub!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: C.muted, fontSize: 12),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              Text(
-                context.tr('why_word'),
-                style: TextStyle(color: t.tone.fg, fontWeight: FontWeight.w700, fontSize: 12.5),
-              ),
-              Icon(rtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded, color: t.tone.fg, size: 20),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A small dot that softly pulses while something needs attention.
-class _PulseDot extends StatefulWidget {
-  const _PulseDot({required this.color, required this.pulse});
-  final Color color;
-  final bool pulse;
-  @override
-  State<_PulseDot> createState() => _PulseDotState();
-}
-
-class _PulseDotState extends State<_PulseDot> with SingleTickerProviderStateMixin {
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (widget.pulse && !reduceMotion(context)) _c.repeat();
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 18,
-    height: 18,
-    child: AnimatedBuilder(
-      animation: _c,
-      builder: (context, _) => Stack(
-        alignment: Alignment.center,
-        children: [
-          if (widget.pulse)
-            Container(
-              width: 8 + 10 * _c.value,
-              height: 8 + 10 * _c.value,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: widget.color.withValues(alpha: 0.35 * (1 - _c.value)),
-              ),
-            ),
-          Container(
-            width: 9,
-            height: 9,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: widget.color),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
 /// Today's date, then "Good morning".
 class _Greeting extends StatelessWidget {
-  const _Greeting({this.speech, this.rain = false, this.cloudy = false});
+  const _Greeting({
+    this.speech,
+    this.rain = false,
+    this.cloudy = false,
+    this.field,
+    this.weather,
+    this.onWeather,
+    this.onSeason,
+  });
+  final Field? field;
+  final Weather? weather;
+  final VoidCallback? onWeather, onSeason;
 
   /// Today's advice as one paragraph to read aloud; null hides the button.
   final String? speech;
@@ -533,11 +353,35 @@ class _Greeting extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: SizedBox(
-        height: 124,
+        height: field == null ? 124 : 196,
         child: Stack(
           fit: StackFit.expand,
           children: [
             FarmScene(rain: rain, cloudy: cloudy),
+            // Weather now and the season, as glass pills over the farm.
+            if (field != null)
+              PositionedDirectional(
+                start: 12,
+                end: 12,
+                bottom: 12,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _ScenePill(
+                        onTap: onWeather,
+                        child: _WeatherBit(weather: weather),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _ScenePill(
+                        onTap: onSeason,
+                        child: _SeasonBit(field: field!),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             // A soft shade behind the text so it reads on every sky.
             const DecoratedBox(
               decoration: BoxDecoration(
@@ -684,111 +528,6 @@ class _FieldChips extends StatelessWidget {
   );
 }
 
-/// The selected field in one row: crop picture, name, town, crop and area, season progress.
-/// Tap for everything entered about the field.
-class _FieldStrip extends StatelessWidget {
-  const _FieldStrip({required this.field, required this.device, required this.reading, required this.onTap});
-  final Field field;
-  final Device? device;
-  final Reading? reading;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final f = field;
-    final d = device;
-    final (statusKey, dot) = f.deviceId == null
-        ? ('no_device', const Color(0xFFB9B39A))
-        : ((d?.online ?? false) ? ('device_online', Tone.good.fg) : ('device_offline', Tone.warn.fg));
-    final area = context.tr('dunum_x', {'x': f.area.toStringAsFixed(f.area % 1 == 0 ? 0 : 1)});
-    final age = DateTime.now().difference(f.seasonStart).inDays.clamp(0, 9999);
-    return AppCard(
-      onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-      child: Row(
-        children: [
-          Hero(
-            tag: 'crop-${f.id}',
-            child: CropAvatar(f.crop, size: 56, ring: C.cropBg),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        f.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Tooltip(
-                      message: context.tr(statusKey),
-                      child: Icon(Icons.circle, size: 9, color: dot),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 1),
-                Row(
-                  children: [
-                    const Icon(Icons.location_on_rounded, size: 15, color: C.brown),
-                    const SizedBox(width: 3),
-                    Expanded(
-                      child: PlaceText(
-                        f,
-                        style: const TextStyle(color: C.brown, fontSize: 12.5, fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${context.tr(cropById(f.crop).key)} · ${context.tr(soilById(f.soil).key)} · $area',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: C.muted, fontSize: 12.5),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          // Days since planting (no harvest countdown: the farmer says when they harvest).
-          Container(
-            width: 62,
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            decoration: BoxDecoration(color: C.cropBg, borderRadius: BorderRadius.circular(14)),
-            child: Column(
-              children: [
-                CountUp(
-                  value: age.toDouble(),
-                  builder: (context, v) => Text(
-                    '${v.round()}',
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: C.olive, height: 1.1),
-                  ),
-                ),
-                Text(
-                  context.tr('days_word'),
-                  style: const TextStyle(color: C.olive, fontSize: 11, fontWeight: FontWeight.w700),
-                ),
-                Text(
-                  context.tr('since_planting'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: C.muted, fontSize: 10, height: 1.2),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class ReadingsScreen extends StatelessWidget {
   const ReadingsScreen({super.key, required this.fieldId});
   final String fieldId;
@@ -885,4 +624,109 @@ class _LiveDashboardState extends State<_LiveDashboard> {
   Widget build(BuildContext context) => widget.history != null
       ? _board(widget.history!)
       : StreamBuilder<List<Reading>>(stream: _week, builder: (context, snap) => _board(snap.data ?? const []));
+}
+
+/// A frosted pill over the farm scene.
+class _ScenePill extends StatelessWidget {
+  const _ScenePill({required this.child, this.onTap});
+  final Widget child;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white.withValues(alpha: 0.88),
+    borderRadius: BorderRadius.circular(16),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Padding(padding: const EdgeInsets.fromLTRB(10, 8, 10, 8), child: child),
+    ),
+  );
+}
+
+class _WeatherBit extends StatelessWidget {
+  const _WeatherBit({this.weather});
+  final Weather? weather;
+  @override
+  Widget build(BuildContext context) {
+    final w = weather;
+    if (w == null) {
+      return Row(
+        children: [
+          const Icon(Icons.cloud_queue_rounded, color: C.irrFg, size: 22),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(context.tr('weather_word'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ],
+      );
+    }
+    final (icon, label) = weatherLook(w.days.isEmpty ? 0 : w.days.first.code);
+    return Row(
+      children: [
+        Icon(icon, color: C.irrFg, size: 26),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${f0(w.tMax)}° / ${f0(w.tMin)}°',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: C.text),
+              ),
+              Text(
+                w.rain48h >= 1 ? context.tr('rain_mm', {'r': f1(w.rain48h)}) : context.tr(label),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11.5, color: C.muted),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SeasonBit extends StatelessWidget {
+  const _SeasonBit({required this.field});
+  final Field field;
+  @override
+  Widget build(BuildContext context) {
+    final f = field;
+    final t = (f.seasonDay / f.seasonDays).clamp(0.0, 1.0);
+    return Row(
+      children: [
+        CropAvatar(f.crop, size: 30, ring: Colors.transparent),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.tr('mg_day_x', {'d': f.seasonDay, 'n': f.seasonDays}),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: C.text),
+              ),
+              const SizedBox(height: 4),
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: t),
+                duration: const Duration(milliseconds: 1200),
+                curve: Curves.easeOutCubic,
+                builder: (context, v, _) => ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: v,
+                    minHeight: 5,
+                    color: C.lime,
+                    backgroundColor: const Color(0x22475835),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }

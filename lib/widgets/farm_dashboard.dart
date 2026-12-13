@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart' show DateFormat;
 
 import '../l10n/strings.dart';
 import '../logic/analysis.dart';
@@ -120,101 +119,41 @@ class FarmDashboard extends StatelessWidget {
     ];
     final foodSev = low.isEmpty ? 0 : 1;
 
-    final live = <(int, int, Widget)>[
-      // (severity, width in columns, card)
-      (
-        soilSev,
-        1,
-        _SoilScoreCard(
-          result: soil,
-          onWhy: links.soil,
-          sev: soilSev,
-          problem: soil == null ? null : context.tr('dash_prob_soil', {'x': context.tr(soil.cls.key)}),
-        ),
+    final models = [
+      _WaterCard(
+        reading: r,
+        irr: irr,
+        onWhy: links.water,
+        sev: waterSev,
+        problem: context.tr(waterSev >= 2 ? 'dash_prob_thirsty' : 'dash_prob_water_soon'),
       ),
-      (
-        waterSev,
-        1,
-        _WaterCard(
-          reading: r,
-          irr: irr,
-          onWhy: links.water,
-          sev: waterSev,
-          problem: context.tr(waterSev >= 2 ? 'dash_prob_thirsty' : 'dash_prob_water_soon'),
-        ),
+      _SoilScoreCard(
+        result: soil,
+        onWhy: links.soil,
+        sev: soilSev,
+        problem: soil == null ? null : context.tr('dash_prob_soil', {'x': context.tr(soil.cls.key)}),
       ),
-      (
-        climateSev,
-        1,
-        _ClimateCard(
-          history: hist,
-          reading: r,
-          weather: weather,
-          onMore: links.weather,
-          sev: climateSev,
-          tips: [
-            if (hot > 0) context.tr('dash_tip_hot'),
-            if (cold > 0) context.tr('dash_tip_cold'),
-            if (dryAir > 0) context.tr('dash_tip_dry_air'),
-          ],
-          problem: hot > 0
-              ? context.tr('dash_prob_hot', {'t': f0(r.temp)})
-              : (cold > 0 ? context.tr('dash_prob_cold', {'t': f0(r.temp)}) : context.tr('dash_prob_dry_air')),
-        ),
-      ),
-      (0, 2, _WeekChart(history: hist, onMore: links.moreCharts)),
-      (
-        soilNowSev,
-        1,
-        _RingsCard(
-          reading: r,
-          onMore: links.readings,
-          sev: soilNowSev,
-          tips: [
-            if (saltSev > 0) context.tr('dash_tip_salt'),
-            if (phSev > 0) context.tr(r.ph < 7 ? 'dash_tip_acid' : 'dash_tip_alkaline'),
-          ],
-          problem: [
-            if (saltSev > 0) context.tr('dash_prob_salt'),
-            if (phSev > 0) context.tr(r.ph < 7 ? 'dash_prob_acid' : 'dash_prob_alkaline'),
-          ].join(' · '),
-        ),
-      ),
-      (
-        foodSev,
-        2,
-        _NutrientBars(
-          history: hist,
-          reading: r,
-          sev: foodSev,
-          tips: [
-            if (nRange.of(r.n) == Band.low) context.tr('dash_tip_n'),
-            if (pRange.of(r.p) == Band.low) context.tr('dash_tip_p'),
-            if (kRange.of(r.k) == Band.low) context.tr('dash_tip_k'),
-          ],
-          problem: context.tr('dash_prob_food', {'x': low.join('، ')}),
-        ),
-      ),
-      (0, 1, _SeasonCard(field: field)),
+      _FertilizerAsk(field: field, reading: r, irr: irr, onMore: links.fertilizer),
+      _CropAsk(field: field, reading: r, annualRain: annualRain, onMore: links.crop),
     ];
-    // Problem cards first (red, then orange), the rest in their usual order.
-    final order = live.indexed.toList()
-      ..sort((x, y) {
-        final c = y.$2.$1.compareTo(x.$2.$1);
-        return c != 0 ? c : x.$1.compareTo(y.$1);
-      });
+    final readingProblems = [
+      if (saltSev > 0) context.tr('dash_prob_salt'),
+      if (phSev > 0) context.tr(r.ph < 7 ? 'dash_prob_acid' : 'dash_prob_alkaline'),
+      if (foodSev > 0) context.tr('dash_prob_food', {'x': low.join('، ')}),
+      if (climateSev > 0)
+        hot > 0
+            ? context.tr('dash_prob_hot', {'t': f0(r.temp)})
+            : (cold > 0 ? context.tr('dash_prob_cold', {'t': f0(r.temp)}) : context.tr('dash_prob_dry_air')),
+    ];
+    final readingsSev = [soilNowSev, foodSev, climateSev].reduce(math.max);
 
     return LayoutBuilder(
       builder: (context, box) {
-        final cols = box.maxWidth >= 980 ? 3 : (box.maxWidth >= 620 ? 2 : 1);
-        double w(int span) {
-          final s = math.min(span, cols);
-          return (box.maxWidth - 14 * (cols - 1)) / cols * s + 14 * (s - 1);
-        }
-
+        final cols = box.maxWidth >= 1100 ? 4 : (box.maxWidth >= 620 ? 2 : 1);
+        final w = (box.maxWidth - 14 * (cols - 1)) / cols;
         var step = 0;
-        Widget cell(int span, Widget child) => SizedBox(
-          width: w(span == 2 && cols < 3 ? 1 : span),
+        Widget cell(double width, Widget child) => SizedBox(
+          width: width,
           child: FadeSlideIn(
             delay: Duration(milliseconds: 90 * step++),
             child: child,
@@ -225,31 +164,172 @@ class FarmDashboard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _SectionLabel(
-              icon: Icons.sensors,
-              title: context.tr('dash_live'),
+              icon: Icons.auto_awesome_rounded,
+              title: context.tr('dash_models_title'),
               sub: context.tr('dash_live_sub', {'t': timeAgo(context, r.ts)}),
               live: r.fresh,
             ),
             const SizedBox(height: 10),
-            Wrap(spacing: 14, runSpacing: 14, children: [for (final (_, (_, span, card)) in order) cell(span, card)]),
-            const SizedBox(height: 22),
-            _SectionLabel(
-              icon: Icons.touch_app_outlined,
-              title: context.tr('dash_on_request'),
-              sub: context.tr('dash_on_request_sub'),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 14,
-              runSpacing: 14,
-              children: [
-                cell(1, _FertilizerAsk(field: field, reading: r, irr: irr, onMore: links.fertilizer)),
-                cell(1, _CropAsk(field: field, reading: r, annualRain: annualRain, onMore: links.crop)),
-              ],
+            Wrap(spacing: 14, runSpacing: 14, children: [for (final m in models) cell(w, m)]),
+            const SizedBox(height: 18),
+            FadeSlideIn(
+              delay: Duration(milliseconds: 90 * step++),
+              child: _ReadingsFold(
+                key: ValueKey('fold-${field.id}'),
+                summary:
+                    'pH ${f1(r.ph)} · EC ${f1(r.ec)} · N ${f0(r.n)} · P ${f0(r.p)} · K ${f0(r.k)} · ${f0(r.temp)}°',
+                problems: readingProblems,
+                sev: readingsSev,
+                children: [
+                  _RingsCard(
+                    reading: r,
+                    onMore: links.readings,
+                    sev: soilNowSev,
+                    tips: [
+                      if (saltSev > 0) context.tr('dash_tip_salt'),
+                      if (phSev > 0) context.tr(r.ph < 7 ? 'dash_tip_acid' : 'dash_tip_alkaline'),
+                    ],
+                    problem: [
+                      if (saltSev > 0) context.tr('dash_prob_salt'),
+                      if (phSev > 0) context.tr(r.ph < 7 ? 'dash_prob_acid' : 'dash_prob_alkaline'),
+                    ].join(' · '),
+                  ),
+                  _NutrientBars(
+                    history: hist,
+                    reading: r,
+                    sev: foodSev,
+                    tips: [
+                      if (nRange.of(r.n) == Band.low) context.tr('dash_tip_n'),
+                      if (pRange.of(r.p) == Band.low) context.tr('dash_tip_p'),
+                      if (kRange.of(r.k) == Band.low) context.tr('dash_tip_k'),
+                    ],
+                    problem: context.tr('dash_prob_food', {'x': low.join('، ')}),
+                  ),
+                  _ClimateCard(
+                    history: hist,
+                    reading: r,
+                    weather: weather,
+                    onMore: links.weather,
+                    sev: climateSev,
+                    tips: [
+                      if (hot > 0) context.tr('dash_tip_hot'),
+                      if (cold > 0) context.tr('dash_tip_cold'),
+                      if (dryAir > 0) context.tr('dash_tip_dry_air'),
+                    ],
+                    problem: readingProblems.isEmpty ? null : readingProblems.last,
+                  ),
+                  _WeekChart(history: hist, onMore: links.moreCharts),
+                ],
+              ),
             ),
           ],
         );
       },
+    );
+  }
+}
+
+/// The station's numbers and charts, folded under one line so the four models stay in front.
+/// It opens by itself when one of the numbers is a problem.
+class _ReadingsFold extends StatefulWidget {
+  const _ReadingsFold({
+    super.key,
+    required this.summary,
+    required this.problems,
+    required this.sev,
+    required this.children,
+  });
+  final String summary;
+  final List<String> problems;
+  final int sev;
+  final List<Widget> children;
+  @override
+  State<_ReadingsFold> createState() => _ReadingsFoldState();
+}
+
+class _ReadingsFoldState extends State<_ReadingsFold> {
+  late bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = sevColor(widget.sev);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => setState(() => _open = !_open),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: c ?? const Color(0xFFEFEBDD), width: c == null ? 1 : 2),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: c == null ? DashC.greenSoft : sevSoft(widget.sev),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(Icons.insights_rounded, color: c ?? DashC.olive),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(context.tr('dash_readings_fold'), style: headStyle(context.isAr, size: 19, color: C.text)),
+                        Text(
+                          widget.problems.isEmpty ? widget.summary : widget.problems.join(' · '),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: c ?? C.muted,
+                            fontWeight: c == null ? FontWeight.w400 : FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: _open ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 250),
+                    child: const Icon(Icons.expand_more_rounded, color: C.muted),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: !_open
+              ? const SizedBox(width: double.infinity)
+              : LayoutBuilder(
+                  builder: (context, box) {
+                    final cols = box.maxWidth >= 620 ? 2 : 1;
+                    final w = (box.maxWidth - 14 * (cols - 1)) / cols;
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: Wrap(
+                        spacing: 14,
+                        runSpacing: 14,
+                        children: [for (final c in widget.children) SizedBox(width: w, child: c)],
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }
@@ -773,21 +853,20 @@ class _SoilScoreCard extends StatelessWidget {
           if (s == null)
             Text(context.tr('dash_loading_model'), style: const TextStyle(fontSize: 14, color: C.muted))
           else
-            Advice(
-              todo: context.tr(s.cls.whenKey),
-              why: context.tr(s.cls.whyKey),
-              factors: s.factors,
-              conf: s.confidence,
+            WhyMore(
+              short: s.cls == SoilClass.healthy || s.factors.isEmpty
+                  ? context.tr(s.cls.whenKey)
+                  : context.tr('dash_main_reason', {'f': factorLine(context, s.factors.first)}),
               sev: sev,
+              details: Advice(
+                todo: context.tr(s.cls.whenKey),
+                why: context.tr(s.cls.whyKey),
+                factors: s.factors,
+                conf: s.confidence,
+                sev: sev,
+              ),
+              onPage: onWhy,
             ),
-          const SizedBox(height: 10),
-          _PillButton(
-            context.tr('dash_details'),
-            s == null
-                ? null
-                : (onWhy ?? () => _whySheet(context, context.tr(s.cls.key), context.tr(s.cls.whyKey), s.factors)),
-            icon: Icons.open_in_new_rounded,
-          ),
         ],
       ),
     );
@@ -867,29 +946,20 @@ class _WaterCard extends StatelessWidget {
           ),
           if (irr != null) ...[
             const SizedBox(height: 12),
-            Advice(
-              todo: context.tr(irr!.level.whenKey),
-              why: context.tr(irr!.level.whyKey, {'m': f0(reading.moisture)}),
-              notes: [for (final n in irr!.notes) context.tr(n)],
-              factors: irr!.factors,
-              conf: irr!.confidence,
+            WhyMore(
+              short: context.tr('irr_short_${irr!.level.name}', {'m': f0(reading.moisture)}),
               sev: sev,
+              details: Advice(
+                todo: context.tr(irr!.level.whenKey),
+                why: context.tr(irr!.level.whyKey, {'m': f0(reading.moisture)}),
+                notes: [for (final n in irr!.notes) context.tr(n)],
+                factors: irr!.factors,
+                conf: irr!.confidence,
+                sev: sev,
+              ),
+              onPage: onWhy,
             ),
           ],
-          const SizedBox(height: 10),
-          _PillButton(
-            context.tr('dash_details'),
-            irr == null
-                ? null
-                : (onWhy ??
-                      () => _whySheet(
-                        context,
-                        headline,
-                        context.tr(irr!.level.whyKey, {'m': f0(reading.moisture)}),
-                        irr!.factors,
-                      )),
-            icon: Icons.open_in_new_rounded,
-          ),
         ],
       ),
     );
@@ -1412,129 +1482,6 @@ class _NutrientBars extends StatelessWidget {
   }
 }
 
-/// The season as a timeline: planted → today → expected harvest.
-class _SeasonCard extends StatelessWidget {
-  const _SeasonCard({required this.field});
-  final Field field;
-  @override
-  Widget build(BuildContext context) {
-    final day = field.seasonDay, total = field.seasonDays;
-    final p = (day / total).clamp(0.0, 1.0).toDouble();
-    final harvest = field.seasonStart.add(Duration(days: total));
-    final left = math.max(0, total - day);
-    String d(DateTime t) => DateFormat('d MMM y', context.isAr ? 'ar' : 'en').format(t);
-    return DashCard(
-      title: context.tr('dash_season_title'),
-      icon: Icons.calendar_month_outlined,
-      trailing: _Chip(context.tr('dash_day_x', {'x': day, 'y': total}), Tone.good),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 26),
-          LayoutBuilder(
-            builder: (context, box) {
-              final rtl = Directionality.of(context) == TextDirection.rtl;
-              final x = box.maxWidth * (rtl ? 1 - p : p);
-              return SizedBox(
-                height: 34,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 15,
-                      child: Container(
-                        height: 4,
-                        decoration: BoxDecoration(color: DashC.oliveSoft, borderRadius: BorderRadius.circular(2)),
-                      ),
-                    ),
-                    Positioned(
-                      left: rtl ? x : 0,
-                      right: rtl ? 0 : box.maxWidth - x,
-                      top: 15,
-                      child: Container(
-                        height: 4,
-                        decoration: BoxDecoration(color: DashC.olive, borderRadius: BorderRadius.circular(2)),
-                      ),
-                    ),
-                    for (final (pos, color) in [(0.0, DashC.olive), (1.0, DashC.sand)])
-                      Positioned(
-                        left: box.maxWidth * (rtl ? 1 - pos : pos) - 7,
-                        top: 10,
-                        child: Container(
-                          width: 14,
-                          height: 14,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: color, width: 3),
-                          ),
-                        ),
-                      ),
-                    Positioned(
-                      left: (x - 34).clamp(0, box.maxWidth - 68).toDouble(),
-                      top: -24,
-                      child: Container(
-                        width: 68,
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        decoration: BoxDecoration(color: DashC.green, borderRadius: BorderRadius.circular(8)),
-                        child: Text(
-                          context.tr('dash_today'),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: x - 8,
-                      top: 9,
-                      child: Container(
-                        width: 16,
-                        height: 16,
-                        decoration: const BoxDecoration(color: DashC.green, shape: BoxShape.circle),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(child: _when(context.tr('dash_planted'), d(field.seasonStart), DashC.olive)),
-              Expanded(child: _when(context.tr('dash_harvest'), d(harvest), DashC.sand, end: true)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            context.tr('dash_days_left', {'n': left}),
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: C.muted, fontSize: 14),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _when(String label, String date, Color c, {bool end = false}) => Column(
-    crossAxisAlignment: end ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-    children: [
-      Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: c.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(6)),
-        child: Text(
-          label,
-          style: TextStyle(color: c, fontWeight: FontWeight.w800, fontSize: 12),
-        ),
-      ),
-      const SizedBox(height: 3),
-      Text(date, style: const TextStyle(fontSize: 13, color: C.text)),
-    ],
-  );
-}
-
 // ---------------------------------------------------------------------------
 // On-request cards
 // ---------------------------------------------------------------------------
@@ -1584,26 +1531,30 @@ class _FertilizerAskState extends State<_FertilizerAsk> {
           : res.locked
           ? _AskResult(
               headline: context.tr('water_first'),
-              lines: [
-                context.tr('fert_why_locked', {'x': f0(widget.reading.moisture)}),
-              ],
+              short: context.tr('fert_short_locked', {'m': f0(widget.reading.moisture)}),
               tone: Tone.warn,
+              details: Advice(
+                todo: context.tr('water_first'),
+                why: context.tr('fert_why_locked', {'x': f0(widget.reading.moisture)}),
+                sev: 1,
+              ),
             )
           : _AskResult(
               headline: context.tr(res.bestKey!),
-              lines: [
-                if (res.whatKey != null) context.tr(res.whatKey!),
-                if (res.factors.isNotEmpty)
-                  '${context.tr('dash_because')}: ${[for (final f in res.factors.take(3)) factorLine(context, f)].join(' · ')}',
-                for (final n in res.notes) context.tr(n),
-                if (res.ranked.length > 1)
-                  '${context.tr('dash_other_options')}: ${[for (final (k, p) in res.ranked.skip(1).take(2)) '${context.tr(k)} ${(p * 100).round()}%'].join('، ')}',
-                context.tr('dash_conf', {'p': (res.confidence * 100).round()}),
-              ],
+              short: res.whatKey != null
+                  ? context.tr(res.whatKey!)
+                  : context.tr('dash_main_reason', {'f': factorLine(context, res.factors.first)}),
               tone: Tone.good,
-              onWhy:
-                  widget.onMore ??
-                  () => _whySheet(context, context.tr(res.bestKey!), context.tr('dash_fert_why'), res.factors),
+              details: Advice(
+                todo: context.tr('fert_todo', {'f': context.tr(res.bestKey!)}),
+                why: res.ranked.length > 1
+                    ? '${context.tr('dash_other_options')}: ${[for (final (k, p) in res.ranked.skip(1).take(2)) '${context.tr(k)} ${(p * 100).round()}%'].join('، ')}'
+                    : null,
+                notes: [for (final n in res.notes) context.tr(n)],
+                factors: res.factors,
+                conf: res.confidence,
+              ),
+              onPage: widget.onMore,
             ),
     );
   }
@@ -1653,28 +1604,41 @@ class _CropAskState extends State<_CropAsk> {
           ? null
           : _AskResult(
               headline: context.tr(res.bestKey),
-              lines: [
-                for (final (k, p) in _likely(res.ranked)) '${context.tr(k)} · ${(p * 100).round()}%',
-                if (res.factors.isNotEmpty)
-                  '${context.tr('dash_because')}: ${[for (final f in res.factors.take(3)) factorLine(context, f)].join(' · ')}',
-              ],
+              short: res.factors.isEmpty
+                  ? context.tr('dash_crop_why')
+                  : context.tr('dash_main_reason', {'f': factorLine(context, res.factors.first)}),
               tone: Tone.good,
-              bars: [for (final (_, p) in _likely(res.ranked)) p],
-              onWhy:
-                  widget.onMore ??
-                  () => _whySheet(context, context.tr(res.bestKey), context.tr('dash_crop_why'), res.factors),
+              picture: res.bestKey,
+              details: Advice(
+                todo: context.tr('crop_todo', {'c': context.tr(res.bestKey)}),
+                why: _likely(res.ranked).length > 1
+                    ? '${context.tr('dash_other_options')}: ${[for (final (k, p) in _likely(res.ranked).skip(1)) '${context.tr(k)} ${(p * 100).round()}%'].join('، ')}'
+                    : null,
+                factors: res.factors,
+                conf: res.confidence,
+              ),
+              onPage: widget.onMore,
             ),
     );
   }
 }
 
 class _AskResult {
-  const _AskResult({required this.headline, required this.lines, required this.tone, this.onWhy, this.bars});
-  final String headline;
-  final List<String> lines;
+  const _AskResult({
+    required this.headline,
+    required this.short,
+    required this.tone,
+    required this.details,
+    this.onPage,
+    this.picture,
+  });
+  final String headline, short;
   final Tone tone;
-  final VoidCallback? onWhy;
-  final List<double>? bars;
+  final Widget details;
+  final VoidCallback? onPage;
+
+  /// A crop key to show its drawing next to the answer.
+  final String? picture;
 }
 
 class _AskCard extends StatelessWidget {
@@ -1709,77 +1673,59 @@ class _AskCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(14)),
-                  child: Icon(icon, color: color),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(question, style: const TextStyle(fontSize: 15, color: C.text)),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (res != null) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(16)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(res.headline, style: headStyle(context.isAr, size: 21, color: C.text)),
-                    const SizedBox(height: 6),
-                    for (final (i, l) in res.lines.indexed) ...[
-                      Text(l, style: const TextStyle(fontSize: 14, color: C.text)),
-                      if (res.bars != null && i < res.bars!.length)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4, bottom: 6),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
-                              value: res.bars![i],
-                              minHeight: 7,
-                              color: color,
-                              backgroundColor: Colors.white,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-            ],
-            Row(
-              children: [
-                Expanded(
-                  child: busy
-                      ? const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(6),
-                            child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3)),
-                          ),
-                        )
-                      : _PillButton(
-                          res == null ? context.tr('dash_check_now') : context.tr('dash_check_again'),
-                          onRun,
-                          icon: Icons.play_arrow_rounded,
-                        ),
-                ),
-                if (res?.onWhy != null) ...[
-                  const SizedBox(width: 8),
-                  OutlinedButton(
-                    onPressed: res!.onWhy,
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 42)),
-                    child: Text(context.tr('dash_why')),
+            if (res == null)
+              Row(
+                children: [
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(18)),
+                    child: Icon(icon, color: color, size: 28),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(question, style: const TextStyle(fontSize: 15.5, color: C.text)),
                   ),
                 ],
-              ],
-            ),
+              )
+            else ...[
+              Row(
+                children: [
+                  if (res.picture != null)
+                    CropPicture(res.picture!, size: 56)
+                  else
+                    Container(
+                      width: 56,
+                      height: 56,
+                      decoration: BoxDecoration(color: res.tone.bg, borderRadius: BorderRadius.circular(18)),
+                      child: Icon(
+                        res.tone == Tone.warn ? Icons.hourglass_bottom_rounded : icon,
+                        color: res.tone.fg,
+                        size: 28,
+                      ),
+                    ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(res.headline, style: headStyle(context.isAr, size: 22, color: C.text)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              WhyMore(short: res.short, details: res.details, onPage: res.onPage, sev: res.tone == Tone.warn ? 1 : 0),
+            ],
+            const SizedBox(height: 12),
+            busy
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(6),
+                      child: SizedBox(width: 26, height: 26, child: CircularProgressIndicator(strokeWidth: 3)),
+                    ),
+                  )
+                : _PillButton(
+                    res == null ? context.tr('dash_check_now') : context.tr('dash_check_again'),
+                    onRun,
+                    icon: res == null ? Icons.play_arrow_rounded : Icons.refresh_rounded,
+                  ),
           ],
         ),
       ),
@@ -1787,51 +1733,97 @@ class _AskCard extends StatelessWidget {
   }
 }
 
+/// "Why? …" in one simple line; "More" opens the rest (what to do, the full reason, what the model
+/// looked at, how sure it is) and a link to the full page.
+class WhyMore extends StatefulWidget {
+  const WhyMore({super.key, required this.short, required this.details, this.onPage, this.sev = 0});
+  final String short;
+  final Widget details;
+  final VoidCallback? onPage;
+  final int sev;
+  @override
+  State<WhyMore> createState() => _WhyMoreState();
+}
+
+class _WhyMoreState extends State<WhyMore> {
+  bool _open = false;
+  @override
+  Widget build(BuildContext context) {
+    final c = sevColor(widget.sev) ?? DashC.olive;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          decoration: BoxDecoration(
+            color: widget.sev == 0 ? const Color(0xFFF7F4E8) : sevSoft(widget.sev),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.lightbulb_outline_rounded, size: 18, color: c),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '${context.tr('dash_why')} ',
+                        style: TextStyle(fontWeight: FontWeight.w800, color: c),
+                      ),
+                      TextSpan(text: widget.short),
+                    ],
+                  ),
+                  style: const TextStyle(fontSize: 14.5, color: C.text, height: 1.35),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => setState(() => _open = !_open),
+            style: TextButton.styleFrom(minimumSize: const Size(0, 34), visualDensity: VisualDensity.compact),
+            icon: AnimatedRotation(
+              turns: _open ? 0.5 : 0,
+              duration: const Duration(milliseconds: 250),
+              child: const Icon(Icons.expand_more_rounded, size: 20),
+            ),
+            label: Text(context.tr(_open ? 'dash_less' : 'dash_more')),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: !_open
+              ? const SizedBox(width: double.infinity)
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    widget.details,
+                    if (widget.onPage != null)
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton(
+                          onPressed: widget.onPage,
+                          style: TextButton.styleFrom(minimumSize: const Size(0, 34)),
+                          child: Text(context.tr('dash_details')),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}
+
 // ---------------------------------------------------------------------------
 // "Why?" sheet (used in the demo, and when no full page is linked)
 // ---------------------------------------------------------------------------
-
-void _whySheet(BuildContext context, String title, String why, List<Factor> factors) {
-  showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    backgroundColor: Colors.white,
-    builder: (context) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(title, style: headStyle(context.isAr, size: 24)),
-            const SizedBox(height: 8),
-            Text(why, style: const TextStyle(fontSize: 15, color: C.text)),
-            if (factors.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              Text(context.tr('dash_what_counted'), style: const TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              for (final f in factors)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Row(
-                    children: [
-                      Icon(
-                        f.weight >= 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded,
-                        size: 18,
-                        color: f.weight >= 0 ? DashC.green : DashC.sand,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(factorLine(context, f), style: const TextStyle(fontSize: 14.5))),
-                    ],
-                  ),
-                ),
-            ],
-          ],
-        ),
-      ),
-    ),
-  );
-}
 
 /// "Nitrogen: 42" style line for a model input, in plain words.
 String factorLine(BuildContext context, Factor f) {
