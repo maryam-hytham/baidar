@@ -245,13 +245,12 @@ class HomeContent extends StatelessWidget {
       weather,
     ).where((x) => x.warning && !_shownElsewhere.contains(x.titleKey)).toList();
     final all = r == null ? const <_HomeAlert>[] : _alerts(context, a, warnings);
-    final alerts = [for (final x in all) if (!x.info && (x.tone == Tone.bad || x.tone == Tone.warn)) x];
+    // Today's tasks as in the earlier versions: watering, fertilizer, then every warning.
+    final alerts = all;
     final raining = (weather?.rainToday ?? 0) >= 1;
 
     // Read-aloud: the field, then today's alerts in order.
-    final spoken = a == null
-        ? null
-        : [field.name, context.tr('today_alerts'), for (final t in all) t.title].join('. ');
+    final spoken = a == null ? null : [field.name, context.tr('today_alerts'), for (final t in all) t.title].join('. ');
     var step = 0;
     Widget enter(Widget child) => FadeSlideIn(
       delay: Duration(milliseconds: 70 * step++),

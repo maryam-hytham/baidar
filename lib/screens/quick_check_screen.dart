@@ -123,7 +123,10 @@ class _QuickCheckScreenState extends State<QuickCheckScreen> {
       }
       final r = _range[e.key]!;
       if (x < r.$1 || x > r.$2) {
-        toast(context, '${context.tr(_labelKey[e.key]!)}: ${context.tr('err_range')} ${r.$1.toStringAsFixed(0)}–${r.$2.toStringAsFixed(0)}');
+        toast(
+          context,
+          '${context.tr(_labelKey[e.key]!)}: ${context.tr('err_range')} ${r.$1.toStringAsFixed(0)}–${r.$2.toStringAsFixed(0)}',
+        );
         return;
       }
       v[e.key] = x;
@@ -196,8 +199,10 @@ class _QuickCheckScreenState extends State<QuickCheckScreen> {
           Text(context.tr('qc_intro'), style: const TextStyle(color: C.muted)),
           gap12,
           for (final k in t.inputs) _field(k),
-          if (t == QuickTool.soil) Text(context.tr('qc_om_blank'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
-          if (t == QuickTool.crop) Text(context.tr('qc_rain_blank'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
+          if (t == QuickTool.soil)
+            Text(context.tr('qc_om_blank'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
+          if (t == QuickTool.crop)
+            Text(context.tr('qc_rain_blank'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
           if (t.needsCropAndSoil) ...[
             DropdownButtonFormField<String>(
               initialValue: _crop,

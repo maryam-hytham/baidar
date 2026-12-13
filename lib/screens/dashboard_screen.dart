@@ -208,13 +208,25 @@ class _GlanceState extends State<_Glance> {
           Row(
             children: [
               Expanded(
-                child: _stat(context, Icons.thermostat, const Color(0xFFFDE9D2), const Color(0xFFE08A2B), context.tr('r_temp'),
-                    '${f0(r.temp)}°C'),
+                child: _stat(
+                  context,
+                  Icons.thermostat,
+                  const Color(0xFFFDE9D2),
+                  const Color(0xFFE08A2B),
+                  context.tr('r_temp'),
+                  '${f0(r.temp)}°C',
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: _stat(context, Icons.cloud_outlined, const Color(0xFFDDF0EE), const Color(0xFF2A9D8F), context.tr('r_humidity'),
-                    '${f0(r.humidity)}%'),
+                child: _stat(
+                  context,
+                  Icons.cloud_outlined,
+                  const Color(0xFFDDF0EE),
+                  const Color(0xFF2A9D8F),
+                  context.tr('r_humidity'),
+                  '${f0(r.humidity)}%',
+                ),
               ),
             ],
           ),
@@ -273,7 +285,10 @@ class _DashHeroState extends State<_DashHero> {
       children: [
         Icon(icon, color: Colors.white, size: 16),
         const SizedBox(width: 6),
-        Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+        Text(
+          text,
+          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14),
+        ),
       ],
     ),
   );

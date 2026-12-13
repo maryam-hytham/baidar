@@ -100,7 +100,9 @@ class PhBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final key = value < 6.5 ? 'ph_acid' : (value <= 7.5 ? 'ph_neutral' : 'ph_alk');
-    final color = value < 6.5 ? const Color(0xFFD9534F) : (value <= 7.5 ? const Color(0xFF4FA23A) : const Color(0xFF3C8DBC));
+    final color = value < 6.5
+        ? const Color(0xFFD9534F)
+        : (value <= 7.5 ? const Color(0xFF4FA23A) : const Color(0xFF3C8DBC));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -197,10 +199,7 @@ class NutrientBars extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final row in rows) ...[
-          _bar(context, row),
-          if (row != rows.last) const SizedBox(height: 16),
-        ],
+        for (final row in rows) ...[_bar(context, row), if (row != rows.last) const SizedBox(height: 16)],
       ],
     );
   }
@@ -241,7 +240,10 @@ class NutrientBars extends StatelessWidget {
                       right: 0,
                       child: Container(
                         height: 12,
-                        decoration: BoxDecoration(color: const Color(0xFFE4E4E4), borderRadius: BorderRadius.circular(6)),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE4E4E4),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
                       ),
                     ),
                     Positioned(
@@ -250,10 +252,7 @@ class NutrientBars extends StatelessWidget {
                       width: at(spec.hi) - at(spec.lo),
                       child: Container(
                         height: 12,
-                        decoration: BoxDecoration(
-                          color: _ok.withAlpha(70),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
+                        decoration: BoxDecoration(color: _ok.withAlpha(70), borderRadius: BorderRadius.circular(6)),
                       ),
                     ),
                     Positioned(

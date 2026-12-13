@@ -96,9 +96,7 @@ class SoilHealthScreen extends StatelessWidget {
           // ---------- All classes ----------
           SectionCard(
             title: context.tr('sh_probs'),
-            child: Bullets([
-              for (final (c, p) in res.ranked) '${context.tr(c.key)}$comma${(p * 100).round()}%',
-            ]),
+            child: Bullets([for (final (c, p) in res.ranked) '${context.tr(c.key)}$comma${(p * 100).round()}%']),
           ),
 
           // ---------- What was used ----------

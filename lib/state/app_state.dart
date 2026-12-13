@@ -3,14 +3,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// App-wide UI state: language, onboarding, selected field and current tab.
 class AppState extends ChangeNotifier {
-  AppState(this._prefs)
-    : locale = _prefs.getString('locale') ?? 'en',
-      selectedFieldId = _prefs.getString('field');
+  AppState(this._prefs) : locale = _prefs.getString('locale') ?? 'en', selectedFieldId = _prefs.getString('field');
 
   final SharedPreferences _prefs;
   String locale;
   String? selectedFieldId;
   int tab = 0;
+
+  /// 'farmer' or 'admin' while a demo account is open (kept in memory only).
+  String? demoRole;
+
+  void setDemo(String? role) {
+    demoRole = role;
+    notifyListeners();
+  }
 
   bool get isAr => locale == 'ar';
 

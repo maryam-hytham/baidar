@@ -11,6 +11,9 @@ import 'screens/splash_screen.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
+import 'screens/admin_screens.dart';
+import 'screens/demo_screen.dart' show leaveAccount;
+import 'services/db.dart';
 
 const _locales = [Locale('en'), Locale('ar')];
 const _delegates = [
@@ -65,18 +68,73 @@ class _EntryState extends State<_Entry> {
         final Widget page;
         if (!_splashDone || snap.connectionState == ConnectionState.waiting) {
           page = const SplashScreen(key: ValueKey('splash'));
+        } else if (app.demoRole != null) {
+          // A demo account opens the whole app (farmer) or the admin app, from memory.
+          page = app.demoRole == 'admin'
+              ? const AdminShell(key: ValueKey('demo-admin'))
+              : const HomeShell(key: ValueKey('demo-farmer'));
         } else if (user == null) {
           page = const LoginScreen(key: ValueKey('login'));
         } else if (!app.onboardedFor(user.uid)) {
           page = OnboardingScreen(key: ValueKey('about_${user.uid}'));
         } else {
           // Key by uid so per-user state (tab navigators, streams) resets on account switch.
-          page = HomeShell(key: ValueKey(user.uid));
+          page = _AccountGate(key: ValueKey(user.uid));
         }
         return AnimatedSwitcher(duration: const Duration(milliseconds: 500), child: page);
       },
     );
   }
+}
+
+/// After sign-in: admins get the admin app, suspended accounts a notice, farmers their farm.
+class _AccountGate extends StatefulWidget {
+  const _AccountGate({super.key});
+  @override
+  State<_AccountGate> createState() => _AccountGateState();
+}
+
+class _AccountGateState extends State<_AccountGate> {
+  final _account = Db.account();
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _account,
+    builder: (context, snap) {
+      final a = snap.data;
+      if (a == null) return const SplashScreen();
+      if (a.disabled) return const _Suspended();
+      return a.admin ? const AdminShell() : const HomeShell();
+    },
+  );
+}
+
+class _Suspended extends StatelessWidget {
+  const _Suspended();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Logo(height: 40),
+            const SizedBox(height: 32),
+            EmptyState(
+              icon: Icons.block_rounded,
+              title: context.tr('mg_you_suspended'),
+              body: context.tr('mg_you_suspended_sub'),
+              action: OutlinedButton.icon(
+                onPressed: () => leaveAccount(context),
+                icon: const Icon(Icons.logout),
+                label: Text(context.tr('log_out')),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// Shown when Firebase could not start (no connection, or its code could not load).

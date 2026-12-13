@@ -72,14 +72,54 @@ const _scenarios = [
   _Scenario(
     'adm_sc_balanced',
     Icons.spa_outlined,
-    {'ph': 6.8, 'ec': 1.0, 'n': 60.0, 'p': 40.0, 'k': 120.0, 'moisture': 36.0, 'om': 4.0, 'temp': 26.0, 'humidity': 55.0},
-    {'ph': 6.8, 'ec': 1.0, 'n': 58.0, 'p': 40.0, 'k': 118.0, 'moisture': 33.0, 'om': 4.0, 'temp': 29.0, 'humidity': 50.0},
+    {
+      'ph': 6.8,
+      'ec': 1.0,
+      'n': 60.0,
+      'p': 40.0,
+      'k': 120.0,
+      'moisture': 36.0,
+      'om': 4.0,
+      'temp': 26.0,
+      'humidity': 55.0,
+    },
+    {
+      'ph': 6.8,
+      'ec': 1.0,
+      'n': 58.0,
+      'p': 40.0,
+      'k': 118.0,
+      'moisture': 33.0,
+      'om': 4.0,
+      'temp': 29.0,
+      'humidity': 50.0,
+    },
   ),
   _Scenario(
     'adm_sc_dry',
     Icons.wb_sunny_outlined,
-    {'ph': 7.6, 'ec': 3.0, 'n': 45.0, 'p': 30.0, 'k': 90.0, 'moisture': 38.0, 'om': 1.5, 'temp': 30.0, 'humidity': 40.0},
-    {'ph': 7.8, 'ec': 3.5, 'n': 40.0, 'p': 28.0, 'k': 85.0, 'moisture': 12.0, 'om': 1.5, 'temp': 41.0, 'humidity': 18.0},
+    {
+      'ph': 7.6,
+      'ec': 3.0,
+      'n': 45.0,
+      'p': 30.0,
+      'k': 90.0,
+      'moisture': 38.0,
+      'om': 1.5,
+      'temp': 30.0,
+      'humidity': 40.0,
+    },
+    {
+      'ph': 7.8,
+      'ec': 3.5,
+      'n': 40.0,
+      'p': 28.0,
+      'k': 85.0,
+      'moisture': 12.0,
+      'om': 1.5,
+      'temp': 41.0,
+      'humidity': 18.0,
+    },
   ),
   _Scenario(
     'adm_sc_poor',
@@ -90,8 +130,28 @@ const _scenarios = [
   _Scenario(
     'adm_sc_salty',
     Icons.grain,
-    {'ph': 8.0, 'ec': 3.0, 'n': 50.0, 'p': 35.0, 'k': 100.0, 'moisture': 30.0, 'om': 2.0, 'temp': 32.0, 'humidity': 40.0},
-    {'ph': 8.4, 'ec': 9.0, 'n': 48.0, 'p': 34.0, 'k': 98.0, 'moisture': 28.0, 'om': 2.0, 'temp': 34.0, 'humidity': 38.0},
+    {
+      'ph': 8.0,
+      'ec': 3.0,
+      'n': 50.0,
+      'p': 35.0,
+      'k': 100.0,
+      'moisture': 30.0,
+      'om': 2.0,
+      'temp': 32.0,
+      'humidity': 40.0,
+    },
+    {
+      'ph': 8.4,
+      'ec': 9.0,
+      'n': 48.0,
+      'p': 34.0,
+      'k': 98.0,
+      'moisture': 28.0,
+      'om': 2.0,
+      'temp': 34.0,
+      'humidity': 38.0,
+    },
   ),
 ];
 
@@ -261,8 +321,16 @@ class _ScenariosState extends State<_Scenarios> {
           runSpacing: 8,
           children: [
             FilledButton.tonal(onPressed: has ? () => _openApp(0) : null, child: Text(context.tr('adm_open_home'))),
-            FilledButton.tonal(onPressed: has ? () => _openDashboard() : null, child: Text(context.tr('adm_open_dash'))),
-            FilledButton.tonal(onPressed: has ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen())) : null, child: Text(context.tr('adm_open_history'))),
+            FilledButton.tonal(
+              onPressed: has ? () => _openDashboard() : null,
+              child: Text(context.tr('adm_open_dash')),
+            ),
+            FilledButton.tonal(
+              onPressed: has
+                  ? () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen()))
+                  : null,
+              child: Text(context.tr('adm_open_history')),
+            ),
           ],
         ),
         _step('adm_step_clean'),
@@ -284,13 +352,37 @@ class _ScenariosState extends State<_Scenarios> {
 
 const _presets = <String, Map<String, String>>{
   'admin_preset_balanced': {
-    'ph': '6.8', 'ec': '1.0', 'n': '60', 'p': '40', 'k': '120', 'moisture': '35', 'om': '4', 'temp': '27', 'humidity': '55',
+    'ph': '6.8',
+    'ec': '1.0',
+    'n': '60',
+    'p': '40',
+    'k': '120',
+    'moisture': '35',
+    'om': '4',
+    'temp': '27',
+    'humidity': '55',
   },
   'admin_preset_poor': {
-    'ph': '4.5', 'ec': '8', 'n': '15', 'p': '8', 'k': '30', 'moisture': '12', 'om': '0.8', 'temp': '38', 'humidity': '25',
+    'ph': '4.5',
+    'ec': '8',
+    'n': '15',
+    'p': '8',
+    'k': '30',
+    'moisture': '12',
+    'om': '0.8',
+    'temp': '38',
+    'humidity': '25',
   },
   'admin_preset_desert': {
-    'ph': '7.8', 'ec': '4', 'n': '60', 'p': '40', 'k': '40', 'moisture': '25', 'om': '1', 'temp': '35', 'humidity': '30',
+    'ph': '7.8',
+    'ec': '4',
+    'n': '60',
+    'p': '40',
+    'k': '40',
+    'moisture': '25',
+    'om': '1',
+    'temp': '35',
+    'humidity': '30',
   },
 };
 
@@ -397,7 +489,13 @@ class _FreeTestState extends State<_FreeTest> {
 
   Widget _pair(Widget a, Widget b) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
-    child: Row(children: [Expanded(child: a), const SizedBox(width: 10), Expanded(child: b)]),
+    child: Row(
+      children: [
+        Expanded(child: a),
+        const SizedBox(width: 10),
+        Expanded(child: b),
+      ],
+    ),
   );
 
   @override
@@ -410,7 +508,9 @@ class _FreeTestState extends State<_FreeTest> {
         gap12,
         Wrap(
           spacing: 8,
-          children: [for (final k in _presets.keys) ActionChip(label: Text(context.tr(k)), onPressed: () => _preset(k))],
+          children: [
+            for (final k in _presets.keys) ActionChip(label: Text(context.tr(k)), onPressed: () => _preset(k)),
+          ],
         ),
         gap12,
         _pair(_field('ph'), _field('ec')),

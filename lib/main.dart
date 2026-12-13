@@ -16,7 +16,8 @@ Future<void> main() async {
   try {
     await firebaseSdkReady();
     if (Firebase.apps.isEmpty) {
-      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform).timeout(const Duration(seconds: 45));
+      await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform)
+          .timeout(const Duration(seconds: 45));
     }
   } catch (e) {
     runApp(SetupNeededApp(error: e, onRetry: main));

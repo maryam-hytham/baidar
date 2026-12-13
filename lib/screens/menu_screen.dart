@@ -29,16 +29,10 @@ class _MenuScreenState extends State<MenuScreen> {
   final _feedback = TextEditingController();
   bool _sending = false;
 
-  Future<void> _logout() async {
-    final nav = Navigator.of(context);
-    context.read<AppState>()
-      ..selectField(null)
-      ..setTab(0);
-    await FirebaseAuth.instance.signOut();
-    nav.popUntil((r) => r.isFirst);
-  }
+  Future<void> _logout() => leaveAccount(context);
 
   Future<void> _deleteAccount() async {
+    if (Db.demo != null) return leaveAccount(context);
     if (!await confirm(context, context.tr('delete_account_q'), context.tr('delete'))) return;
     if (!mounted) return;
     final nav = Navigator.of(context);
@@ -147,7 +141,7 @@ class _MenuScreenState extends State<MenuScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(name.isEmpty ? '—' : name, style: headStyle(context.isAr, size: 24)),
-                                  Text(user?.email ?? '', style: const TextStyle(color: C.muted)),
+                                  Text(Db.email ?? '', style: const TextStyle(color: C.muted)),
                                 ],
                               ),
                             ),
@@ -157,7 +151,7 @@ class _MenuScreenState extends State<MenuScreen> {
                         OutlinedButton.icon(
                           onPressed: _logout,
                           icon: const Icon(Icons.logout),
-                          label: Text(context.tr('log_out')),
+                          label: Text(context.tr(Db.demo != null ? 'demo_exit' : 'log_out')),
                         ),
                       ],
                     ),
@@ -303,31 +297,34 @@ class _MenuScreenState extends State<MenuScreen> {
                     expandedAlignment: AlignmentDirectional.centerStart,
                     expandedCrossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                for (final (key, acc) in [('fertilizer_model', fertAccuracy), ('irrigation_model', irrAccuracy)]) ...[
-                  Text(context.tr(key), style: const TextStyle(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 2),
-                  Text(
-                    context.tr('model_acc', {
-                      'a': acc.accuracy.toStringAsFixed(1),
-                      'f': acc.f1.toStringAsFixed(3),
-                      'cv': acc.cv.toStringAsFixed(1),
-                    }),
-                  ),
-                  gap12,
-                ],
-                for (final (key, m) in [('soil_model', Models.soilHealth), ('crop_model', Models.crop)])
-                  if (extraAccuracy(m) case final acc?) ...[
-                    Text(context.tr(key), style: const TextStyle(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 2),
-                    Text(
-                      context.tr('model_acc_short', {
-                        'a': acc.accuracy.toStringAsFixed(1),
-                        'f': acc.f1.toStringAsFixed(3),
-                      }),
-                    ),
-                    gap12,
-                  ],
-                Text(context.tr('model_limits'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
+                      for (final (key, acc) in [
+                        ('fertilizer_model', fertAccuracy),
+                        ('irrigation_model', irrAccuracy),
+                      ]) ...[
+                        Text(context.tr(key), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 2),
+                        Text(
+                          context.tr('model_acc', {
+                            'a': acc.accuracy.toStringAsFixed(1),
+                            'f': acc.f1.toStringAsFixed(3),
+                            'cv': acc.cv.toStringAsFixed(1),
+                          }),
+                        ),
+                        gap12,
+                      ],
+                      for (final (key, m) in [('soil_model', Models.soilHealth), ('crop_model', Models.crop)])
+                        if (extraAccuracy(m) case final acc?) ...[
+                          Text(context.tr(key), style: const TextStyle(fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 2),
+                          Text(
+                            context.tr('model_acc_short', {
+                              'a': acc.accuracy.toStringAsFixed(1),
+                              'f': acc.f1.toStringAsFixed(3),
+                            }),
+                          ),
+                          gap12,
+                        ],
+                      Text(context.tr('model_limits'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
                     ],
                   ),
                 ),
@@ -341,7 +338,8 @@ class _MenuScreenState extends State<MenuScreen> {
                 : Padding(
                     padding: const EdgeInsets.only(top: 12),
                     child: AppCard(
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminTesterScreen())),
+                      onTap: () =>
+                          Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminTesterScreen())),
                       child: Row(
                         children: [
                           const Icon(Icons.science_outlined, color: C.soilFg),
@@ -351,7 +349,10 @@ class _MenuScreenState extends State<MenuScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(context.tr('admin_open'), style: const TextStyle(fontWeight: FontWeight.w800)),
-                                Text(context.tr('admin_open_sub'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
+                                Text(
+                                  context.tr('admin_open_sub'),
+                                  style: const TextStyle(color: C.muted, fontSize: 14.5),
+                                ),
                               ],
                             ),
                           ),
@@ -458,15 +459,9 @@ class _NotifyCardState extends State<_NotifyCard> {
           ),
           Text(context.tr('sms_note'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
           gap12,
-          FilledButton(
-            onPressed: _busy ? null : _save,
-            child: Text(context.tr('save')),
-          ),
+          FilledButton(onPressed: _busy ? null : _save, child: Text(context.tr('save'))),
           gap8,
-          OutlinedButton(
-            onPressed: _busy ? null : _test,
-            child: Text(context.tr('sms_test')),
-          ),
+          OutlinedButton(onPressed: _busy ? null : _test, child: Text(context.tr('sms_test'))),
         ],
       ),
     );

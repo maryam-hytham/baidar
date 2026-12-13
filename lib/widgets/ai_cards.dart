@@ -173,7 +173,10 @@ class _ModuleCard extends StatelessWidget {
                     Container(
                       width: 52,
                       height: 52,
-                      decoration: BoxDecoration(color: dimmed ? const Color(0xFF8B5A2B) : accent, shape: BoxShape.circle),
+                      decoration: BoxDecoration(
+                        color: dimmed ? const Color(0xFF8B5A2B) : accent,
+                        shape: BoxShape.circle,
+                      ),
                       child: Icon(icon, color: Colors.white, size: 26),
                     ),
                     const SizedBox(width: 14),

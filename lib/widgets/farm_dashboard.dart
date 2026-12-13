@@ -31,10 +31,10 @@ class DashC {
   static const label = Color(0xFF66675C);
 
   // Problems
-  static const bad = Color(0xFFD32F2F);
-  static const badSoft = Color(0xFFFDECEA);
-  static const warn = Color(0xFFE65100);
-  static const warnSoft = Color(0xFFFFF0E0);
+  static const bad = Color(0xFFC0392B);
+  static const badSoft = Color(0xFFFBE7E4);
+  static const warn = Color(0xFFD46A12);
+  static const warnSoft = Color(0xFFFCEFDC);
 }
 
 /// How bad a card's problem is: 0 none, 1 needs attention (orange), 2 act now (red).
@@ -152,6 +152,11 @@ class FarmDashboard extends StatelessWidget {
           weather: weather,
           onMore: links.weather,
           sev: climateSev,
+          tips: [
+            if (hot > 0) context.tr('dash_tip_hot'),
+            if (cold > 0) context.tr('dash_tip_cold'),
+            if (dryAir > 0) context.tr('dash_tip_dry_air'),
+          ],
           problem: hot > 0
               ? context.tr('dash_prob_hot', {'t': f0(r.temp)})
               : (cold > 0 ? context.tr('dash_prob_cold', {'t': f0(r.temp)}) : context.tr('dash_prob_dry_air')),
@@ -165,6 +170,10 @@ class FarmDashboard extends StatelessWidget {
           reading: r,
           onMore: links.readings,
           sev: soilNowSev,
+          tips: [
+            if (saltSev > 0) context.tr('dash_tip_salt'),
+            if (phSev > 0) context.tr(r.ph < 7 ? 'dash_tip_acid' : 'dash_tip_alkaline'),
+          ],
           problem: [
             if (saltSev > 0) context.tr('dash_prob_salt'),
             if (phSev > 0) context.tr(r.ph < 7 ? 'dash_prob_acid' : 'dash_prob_alkaline'),
@@ -178,6 +187,11 @@ class FarmDashboard extends StatelessWidget {
           history: hist,
           reading: r,
           sev: foodSev,
+          tips: [
+            if (nRange.of(r.n) == Band.low) context.tr('dash_tip_n'),
+            if (pRange.of(r.p) == Band.low) context.tr('dash_tip_p'),
+            if (kRange.of(r.k) == Band.low) context.tr('dash_tip_k'),
+          ],
           problem: context.tr('dash_prob_food', {'x': low.join('، ')}),
         ),
       ),
@@ -332,9 +346,13 @@ class DashCard extends StatelessWidget {
     this.icon,
     this.sev = 0,
     this.problem,
+    this.footer,
   });
   final String title;
   final Widget child;
+
+  /// Advice under the card's content (what to do, why).
+  final Widget? footer;
   final Widget? trailing;
   final IconData? icon;
 
@@ -351,13 +369,13 @@ class DashCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: DashC.card,
-        borderRadius: BorderRadius.circular(22),
-        border: c == null ? null : Border.all(color: c, width: 2.5),
+        borderRadius: BorderRadius.circular(24),
+        border: c == null ? Border.all(color: const Color(0xFFEFEBDD)) : Border.all(color: c, width: 2),
         boxShadow: [
           BoxShadow(
-            color: c == null ? const Color(0x14000000) : c.withValues(alpha: 0.22),
-            blurRadius: 18,
-            offset: const Offset(0, 6),
+            color: c == null ? const Color(0x0F2A2E22) : c.withValues(alpha: 0.16),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -392,13 +410,24 @@ class DashCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    if (icon != null) ...[Icon(icon, size: 19, color: c ?? DashC.label), const SizedBox(width: 6)],
+                    if (icon != null) ...[
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: c == null ? DashC.greenSoft : sevSoft(sev),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(icon, size: 18, color: c ?? DashC.olive),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
                     Expanded(
                       child: Text(
                         title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15.5, color: C.text),
+                        style: headStyle(context.isAr, size: 19, color: C.text),
                       ),
                     ),
                     ?trailing,
@@ -406,9 +435,129 @@ class DashCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 child,
+                if (footer != null) ...[const SizedBox(height: 12), footer!],
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What to do and why, in the old app's words: the action, the reason with the farm's own numbers,
+/// what the model looked at, and how sure it is.
+class Advice extends StatelessWidget {
+  const Advice({
+    super.key,
+    required this.todo,
+    this.why,
+    this.notes = const [],
+    this.factors = const [],
+    this.conf,
+    this.sev = 0,
+  });
+  final String todo;
+  final String? why;
+  final List<String> notes;
+  final List<Factor> factors;
+  final double? conf;
+  final int sev;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = sevColor(sev) ?? DashC.olive;
+    Widget head(IconData i, String t) => Row(
+      children: [
+        Icon(i, size: 16, color: c),
+        const SizedBox(width: 6),
+        Text(
+          t,
+          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: c, letterSpacing: 0.2),
+        ),
+      ],
+    );
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: sev == 0 ? const Color(0xFFF7F4E8) : sevSoft(sev),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          head(sev == 0 ? Icons.task_alt_rounded : Icons.priority_high_rounded, context.tr('dash_todo')),
+          const SizedBox(height: 4),
+          Text(
+            todo,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: C.text, height: 1.35),
+          ),
+          if (why != null && why!.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            head(Icons.lightbulb_outline_rounded, context.tr('dash_because')),
+            const SizedBox(height: 4),
+            Text(why!, style: const TextStyle(fontSize: 14, color: C.text, height: 1.4)),
+          ],
+          for (final n in notes)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 2),
+                    child: Icon(Icons.wb_sunny_outlined, size: 15, color: C.brown),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(n, style: const TextStyle(fontSize: 13.5, color: C.text)),
+                  ),
+                ],
+              ),
+            ),
+          if (factors.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(context.tr('dash_looked'), style: const TextStyle(fontSize: 12.5, color: C.muted)),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final f in factors.take(3))
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20)),
+                    child: Text(
+                      factorLine(context, f),
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          if (conf != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text(
+                  context.tr('dash_conf', {'p': (conf! * 100).round()}),
+                  style: const TextStyle(fontSize: 12.5, color: C.muted),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: conf,
+                      minHeight: 5,
+                      color: DashC.olive,
+                      backgroundColor: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -621,18 +770,23 @@ class _SoilScoreCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Text(
-            s == null ? context.tr('dash_loading_model') : context.tr(s.cls.whenKey),
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14, color: C.muted),
-          ),
-          const SizedBox(height: 12),
+          if (s == null)
+            Text(context.tr('dash_loading_model'), style: const TextStyle(fontSize: 14, color: C.muted))
+          else
+            Advice(
+              todo: context.tr(s.cls.whenKey),
+              why: context.tr(s.cls.whyKey),
+              factors: s.factors,
+              conf: s.confidence,
+              sev: sev,
+            ),
+          const SizedBox(height: 10),
           _PillButton(
-            context.tr('dash_why'),
+            context.tr('dash_details'),
             s == null
                 ? null
                 : (onWhy ?? () => _whySheet(context, context.tr(s.cls.key), context.tr(s.cls.whyKey), s.factors)),
-            icon: Icons.help_outline,
+            icon: Icons.open_in_new_rounded,
           ),
         ],
       ),
@@ -711,15 +865,30 @@ class _WaterCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(level == null ? '' : context.tr(level.whenKey), style: const TextStyle(fontSize: 14, color: C.muted)),
-          const SizedBox(height: 12),
+          if (irr != null) ...[
+            const SizedBox(height: 12),
+            Advice(
+              todo: context.tr(irr!.level.whenKey),
+              why: context.tr(irr!.level.whyKey, {'m': f0(reading.moisture)}),
+              notes: [for (final n in irr!.notes) context.tr(n)],
+              factors: irr!.factors,
+              conf: irr!.confidence,
+              sev: sev,
+            ),
+          ],
+          const SizedBox(height: 10),
           _PillButton(
-            context.tr('dash_why'),
+            context.tr('dash_details'),
             irr == null
                 ? null
-                : (onWhy ?? () => _whySheet(context, headline, context.tr(irr!.level.whyKey), irr!.factors)),
-            icon: Icons.help_outline,
+                : (onWhy ??
+                      () => _whySheet(
+                        context,
+                        headline,
+                        context.tr(irr!.level.whyKey, {'m': f0(reading.moisture)}),
+                        irr!.factors,
+                      )),
+            icon: Icons.open_in_new_rounded,
           ),
         ],
       ),
@@ -736,7 +905,9 @@ class _ClimateCard extends StatelessWidget {
     this.onMore,
     this.sev = 0,
     this.problem,
+    this.tips = const [],
   });
+  final List<String> tips;
   final VoidCallback? onMore;
   final int sev;
   final String? problem;
@@ -769,6 +940,7 @@ class _ClimateCard extends StatelessWidget {
     return DashCard(
       sev: sev,
       problem: problem,
+      footer: tips.isEmpty ? null : Advice(todo: tips.join('\n\n'), sev: sev),
       title: context.tr('dash_climate_title'),
       trailing: onMore == null
           ? null
@@ -1038,7 +1210,8 @@ List<(DateTime, Reading)> _daily(List<Reading> rs) {
 
 /// Two small rings like "25K / 90K": soil acidity (pH) and salt (EC), each with a plain word.
 class _RingsCard extends StatelessWidget {
-  const _RingsCard({required this.reading, this.onMore, this.sev = 0, this.problem});
+  const _RingsCard({required this.reading, this.onMore, this.sev = 0, this.problem, this.tips = const []});
+  final List<String> tips;
   final VoidCallback? onMore;
   final int sev;
   final String? problem;
@@ -1079,6 +1252,7 @@ class _RingsCard extends StatelessWidget {
     return DashCard(
       sev: sev,
       problem: problem,
+      footer: tips.isEmpty ? null : Advice(todo: tips.join('\n\n'), sev: sev),
       title: context.tr('dash_soil_now'),
       trailing: onMore == null
           ? null
@@ -1107,7 +1281,8 @@ class _RingsCard extends StatelessWidget {
 
 /// Plant food (N, P, K) per day as grouped bars, with a plain word for each today.
 class _NutrientBars extends StatelessWidget {
-  const _NutrientBars({required this.history, required this.reading, this.sev = 0, this.problem});
+  const _NutrientBars({required this.history, required this.reading, this.sev = 0, this.problem, this.tips = const []});
+  final List<String> tips;
   final int sev;
   final String? problem;
   final List<Reading> history;
@@ -1137,6 +1312,7 @@ class _NutrientBars extends StatelessWidget {
     return DashCard(
       sev: sev,
       problem: problem,
+      footer: tips.isEmpty ? null : Advice(todo: tips.join('\n\n'), sev: sev),
       title: context.tr('dash_food_title'),
       icon: Icons.spa_outlined,
       child: Column(
@@ -1406,12 +1582,23 @@ class _FertilizerAskState extends State<_FertilizerAsk> {
       result: res == null
           ? null
           : res.locked
-          ? _AskResult(headline: context.tr('water_first'), lines: [context.tr('dash_fert_locked')], tone: Tone.warn)
+          ? _AskResult(
+              headline: context.tr('water_first'),
+              lines: [
+                context.tr('fert_why_locked', {'x': f0(widget.reading.moisture)}),
+              ],
+              tone: Tone.warn,
+            )
           : _AskResult(
               headline: context.tr(res.bestKey!),
               lines: [
                 if (res.whatKey != null) context.tr(res.whatKey!),
-                context.tr('dash_sure', {'p': (res.confidence * 100).round()}),
+                if (res.factors.isNotEmpty)
+                  '${context.tr('dash_because')}: ${[for (final f in res.factors.take(3)) factorLine(context, f)].join(' · ')}',
+                for (final n in res.notes) context.tr(n),
+                if (res.ranked.length > 1)
+                  '${context.tr('dash_other_options')}: ${[for (final (k, p) in res.ranked.skip(1).take(2)) '${context.tr(k)} ${(p * 100).round()}%'].join('، ')}',
+                context.tr('dash_conf', {'p': (res.confidence * 100).round()}),
               ],
               tone: Tone.good,
               onWhy:
@@ -1466,7 +1653,11 @@ class _CropAskState extends State<_CropAsk> {
           ? null
           : _AskResult(
               headline: context.tr(res.bestKey),
-              lines: [for (final (k, p) in _likely(res.ranked)) '${context.tr(k)} · ${(p * 100).round()}%'],
+              lines: [
+                for (final (k, p) in _likely(res.ranked)) '${context.tr(k)} · ${(p * 100).round()}%',
+                if (res.factors.isNotEmpty)
+                  '${context.tr('dash_because')}: ${[for (final f in res.factors.take(3)) factorLine(context, f)].join(' · ')}',
+              ],
               tone: Tone.good,
               bars: [for (final (_, p) in _likely(res.ranked)) p],
               onWhy:

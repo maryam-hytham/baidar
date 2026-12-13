@@ -161,15 +161,14 @@ class AppCard extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(dashed ? 10 : 18);
-    final body = Material(
-      elevation: (dashed || color != null) ? 0 : 2,
-      shadowColor: const Color(0x33000000),
-      surfaceTintColor: Colors.transparent,
-      color: color ?? (dashed ? Colors.transparent : C.card),
+    final radius = BorderRadius.circular(18);
+    return Material(
+      color: color ?? C.card,
+      elevation: color == null && !dashed ? 1.5 : 0,
+      shadowColor: const Color(0x22475835),
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: dashed || color != null ? BorderSide.none : const BorderSide(color: C.line),
+        side: dashed ? const BorderSide(color: Color(0xFFCFC8AE)) : BorderSide.none,
       ),
       child: InkWell(
         borderRadius: radius,
@@ -177,7 +176,6 @@ class AppCard extends StatelessWidget {
         child: Padding(padding: padding ?? const EdgeInsets.all(16), child: child),
       ),
     );
-    return dashed ? CustomPaint(foregroundPainter: _DashedBorder(radius.topLeft.x), child: body) : body;
   }
 }
 
@@ -188,29 +186,6 @@ final topIconStyle = IconButton.styleFrom(
   padding: EdgeInsets.zero,
   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
 );
-/// Dashed grey outline used by the small notes in the final design.
-class _DashedBorder extends CustomPainter {
-  _DashedBorder(this.radius);
-  final double radius;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
-    final paint = Paint()
-      ..color = const Color(0xFF9A9A9A)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    for (final m in path.computeMetrics()) {
-      var d = 0.0;
-      while (d < m.length) {
-        canvas.drawPath(m.extractPath(d, d + 4), paint);
-        d += 7;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorder old) => old.radius != radius;
-}
 
 /// Rounded selectable pill (field switcher, filters).
 class Pill extends StatelessWidget {
@@ -259,11 +234,11 @@ class StatusChip extends StatelessWidget {
   final Tone tone;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(16)),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(20)),
     child: Text(
       label,
-      style: TextStyle(color: tone.fg, fontWeight: FontWeight.w700, fontSize: 14.5),
+      style: TextStyle(color: tone.fg, fontWeight: FontWeight.w700, fontSize: 12),
     ),
   );
 }
@@ -359,9 +334,7 @@ class SectionCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            Expanded(
-              child: Text(title, style: headStyle(context.isAr, size: 22)),
-            ),
+            Expanded(child: Text(title, style: headStyle(context.isAr, size: 22))),
             ?trailing,
           ],
         ),
@@ -381,7 +354,7 @@ class InfoBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(12)),
+    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(8)),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -389,7 +362,7 @@ class InfoBanner extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: TextStyle(fontWeight: FontWeight.w700, color: tone.fg),
+            style: const TextStyle(fontWeight: FontWeight.w600, color: C.text),
           ),
         ),
       ],
@@ -605,50 +578,43 @@ class PageBody extends StatelessWidget {
   /// Pull down to refresh, when given.
   final Future<void> Function()? onRefresh;
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: [Color(0xFFE9F3DA), C.bg],
-        stops: [0, 0.35],
-      ),
-    ),
+  Widget build(BuildContext context) => ColoredBox(
+    color: C.bg,
     child: SafeArea(
-    bottom: false,
-    child: Column(
-      children: [
-        TopBar(
-          onMenu: onMenu,
-          leading: showBack
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const BackButtonIcon(),
-                      visualDensity: VisualDensity.compact,
+      bottom: false,
+      child: Column(
+        children: [
+          TopBar(
+            onMenu: onMenu,
+            leading: showBack
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const BackButtonIcon(),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      const LangButton(),
+                    ],
+                  )
+                : null,
+          ),
+          Expanded(
+            child: onRefresh == null
+                ? ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 28), children: children)
+                : RefreshIndicator(
+                    onRefresh: onRefresh!,
+                    color: C.olive,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                      children: children,
                     ),
-                    const LangButton(),
-                  ],
-                )
-              : null,
-        ),
-        Expanded(
-          child: onRefresh == null
-              ? ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 28), children: children)
-              : RefreshIndicator(
-                  onRefresh: onRefresh!,
-                  color: C.olive,
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-                    children: children,
                   ),
-                ),
-        ),
-      ],
-    ),
+          ),
+        ],
+      ),
     ),
   );
 }

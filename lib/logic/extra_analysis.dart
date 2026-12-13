@@ -90,7 +90,15 @@ SoilClass _soilClassOf(String label) => switch (label) {
 };
 
 class SoilHealthResult {
-  SoilHealthResult(this.cls, this.ranked, this.values, this.factors, this.clipped, {required this.omAssumed, this.score});
+  SoilHealthResult(
+    this.cls,
+    this.ranked,
+    this.values,
+    this.factors,
+    this.clipped, {
+    required this.omAssumed,
+    this.score,
+  });
   final SoilClass cls;
 
   /// (class, probability), best first.

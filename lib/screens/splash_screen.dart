@@ -15,10 +15,19 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2300))
     ..forward();
   late final Animation<double> _scale = Tween(begin: 0.5, end: 1.0).animate(
-    CurvedAnimation(parent: _c, curve: const Interval(0, 0.6, curve: Curves.easeOutBack)),
+    CurvedAnimation(
+      parent: _c,
+      curve: const Interval(0, 0.6, curve: Curves.easeOutBack),
+    ),
   );
-  late final Animation<double> _fade = CurvedAnimation(parent: _c, curve: const Interval(0, 0.4, curve: Curves.easeOut));
-  late final Animation<double> _tag = CurvedAnimation(parent: _c, curve: const Interval(0.55, 0.95, curve: Curves.easeOut));
+  late final Animation<double> _fade = CurvedAnimation(
+    parent: _c,
+    curve: const Interval(0, 0.4, curve: Curves.easeOut),
+  );
+  late final Animation<double> _tag = CurvedAnimation(
+    parent: _c,
+    curve: const Interval(0.55, 0.95, curve: Curves.easeOut),
+  );
   late final Animation<double> _bar = CurvedAnimation(parent: _c, curve: Curves.easeInOut);
 
   @override

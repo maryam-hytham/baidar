@@ -39,5 +39,6 @@ String urgentSmsText(String lang, String fieldName, {required bool soil}) {
       : 'Baidar URGENT: $n needs watering today. Open the app for details.';
 }
 
-String testSmsText(String lang) =>
-    lang == 'ar' ? 'بيدار: هذه رسالة تجريبية. التنبيهات العاجلة ستصل إلى هذا الرقم.' : 'Baidar: this is a test message. Urgent alerts will reach this number.';
+String testSmsText(String lang) => lang == 'ar'
+    ? 'بيدار: هذه رسالة تجريبية. التنبيهات العاجلة ستصل إلى هذا الرقم.'
+    : 'Baidar: this is a test message. Urgent alerts will reach this number.';

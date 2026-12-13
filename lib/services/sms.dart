@@ -37,7 +37,7 @@ class SmsAlerts {
   /// Never throws: a failed SMS must not break storing readings.
   static Future<void> onNewReadings(Field f, List<Reading> rs, Weather? weather) async {
     try {
-      if (rs.isEmpty || rs.first.manual) return; // station readings only
+      if (Db.demo != null || rs.isEmpty || rs.first.manual) return; // station readings only
       final newest = rs.reduce((a, b) => a.ts.isAfter(b.ts) ? a : b);
       if (DateTime.now().difference(newest.ts) > const Duration(hours: 3)) return;
       final prof = (await Db.userDoc.get()).data();
@@ -65,6 +65,7 @@ class SmsAlerts {
 
   /// A test message to the saved number. Returns false when SMS alerts are not set up.
   static Future<bool> sendTest() async {
+    if (Db.demo != null) return false;
     final prof = (await Db.userDoc.get()).data();
     final phone = prof?['phone'] as String?;
     if (prof == null || prof['smsAlerts'] != true || phone == null || !isE164(phone)) return false;

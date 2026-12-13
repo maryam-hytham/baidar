@@ -147,7 +147,11 @@ class _PlantPainter extends CustomPainter {
       // late in the season: a flower
       for (var i = 0; i < 6; i++) {
         final a = i * math.pi / 3;
-        canvas.drawCircle(top + Offset(math.cos(a), math.sin(a)) * (w * 0.045), w * 0.036, Paint()..color = const Color(0xFFF7D23E));
+        canvas.drawCircle(
+          top + Offset(math.cos(a), math.sin(a)) * (w * 0.045),
+          w * 0.036,
+          Paint()..color = const Color(0xFFF7D23E),
+        );
       }
       canvas.drawCircle(top, w * 0.032, Paint()..color = const Color(0xFFE08A2B));
     }

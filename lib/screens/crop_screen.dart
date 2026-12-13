@@ -54,7 +54,10 @@ class _CropBodyState extends State<_CropBody> {
     future: _rain,
     builder: (context, snap) {
       if (snap.connectionState != ConnectionState.done) {
-        return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+        return const Padding(
+          padding: EdgeInsets.all(32),
+          child: Center(child: CircularProgressIndicator()),
+        );
       }
       final f = widget.field, r = widget.reading;
       final res = analyzeCrop(f, r, snap.data);
@@ -82,7 +85,10 @@ class _CropBodyState extends State<_CropBody> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(context.tr(res.bestKey), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 22)),
+                      child: Text(
+                        context.tr(res.bestKey),
+                        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 22),
+                      ),
                     ),
                     CropPicture(res.bestKey, size: 84),
                   ],

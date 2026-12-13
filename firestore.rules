@@ -19,10 +19,20 @@ service cloud.firestore {
     function optStr(field, max) { return !(field in data()) || data()[field] == null || str(data()[field], max); }
     function between(v, lo, hi) { return v is number && v >= lo && v <= hi; }
 
+    // An admin is listed in `admins/{email in lower case}`.
+    function isAdmin() {
+      return signedIn() && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
+    }
+    // The owner cannot change their own `disabled` flag (only an admin can).
+    function keepsDisabled() {
+      return request.resource.data.get('disabled', false) == (resource == null ? false : resource.data.get('disabled', false));
+    }
+
     function validPhone(v) { return v is string && v.matches('^\\+[1-9][0-9]{7,14}$'); }
 
     function validProfile() {
-      return onlyKeys(['name', 'email', 'createdAt', 'urgentAlerts', 'dailyRecs', 'locale', 'phone', 'smsAlerts', 'smsLang'])
+      return onlyKeys(['name', 'email', 'createdAt', 'urgentAlerts', 'dailyRecs', 'locale', 'phone', 'smsAlerts', 'smsLang', 'disabled'])
         && optStr('name', 100) && optStr('email', 200) && optStr('locale', 5)
         && (!('phone' in data()) || data().phone == null || validPhone(data().phone))
         && (!('smsAlerts' in data()) || data().smsAlerts is bool)
@@ -65,15 +75,24 @@ service cloud.firestore {
 
     // ---------- farmer data ----------
     match /users/{uid} {
-      allow read, delete: if isOwner(uid);
-      allow create, update: if isOwner(uid) && validProfile();
+      allow read: if isOwner(uid) || isAdmin();
+      allow delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile() && keepsDisabled();
+      // Admins may only suspend or restore an account.
+      allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['disabled'])
+        && request.resource.data.disabled is bool;
 
       match /fields/{fieldId} {
-        allow read, delete: if isOwner(uid);
+        allow read: if isOwner(uid) || isAdmin();
+        allow delete: if isOwner(uid);
         allow create, update: if isOwner(uid) && validField();
+        // Admins may only unpair a station from a field.
+        allow update: if isAdmin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deviceId'])
+          && request.resource.data.deviceId == null;
 
         match /readings/{readingId} {
-          allow read, delete: if isOwner(uid);
+          allow read: if isOwner(uid) || isAdmin();
+          allow delete: if isOwner(uid);
           allow create, update: if isOwner(uid) && validReading();
         }
       }
@@ -85,9 +104,15 @@ service cloud.firestore {
     }
 
     // ---------- devices (global so one device has one owner) ----------
+    // Admin overview: every field of every farmer.
+    match /{path=**}/fields/{fieldId} {
+      allow read: if isAdmin();
+    }
+
     match /devices/{deviceId} {
       allow get: if signedIn() && (resource == null || resource.data.ownerId == me());
       allow list: if signedIn() && resource.data.ownerId == me();
+      allow read, delete: if isAdmin();
       // Only devices registered by the admin in `stations` can be paired.
       allow create: if signedIn() && validDevice()
         && exists(/databases/$(database)/documents/stations/$(deviceId));
@@ -103,7 +128,10 @@ service cloud.firestore {
         !exists(/databases/$(database)/documents/devices/$(deviceId))
         || get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerId == me()
       );
-      allow list, write: if false;
+      // Admins see the registry and add stations (device ID -> channel; read keys stay console-only).
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.keys().hasOnly(['channelId'])
+        && (request.resource.data.channelId == null || str(request.resource.data.channelId, 32));
     }
 
     // ---------- SMS queue ----------
@@ -135,7 +163,9 @@ service cloud.firestore {
     // The admin screen only runs the models on typed values: it reads and writes nothing else.
     match /admins/{email} {
       allow get: if signedIn() && request.auth.token.email != null && request.auth.token.email.lower() == email;
-      allow list, write: if false;
+      // Admins can see and change who is an admin (not themselves).
+      allow list: if isAdmin();
+      allow create, delete: if isAdmin() && request.auth.token.email.lower() != email;
     }
 
     // ---------- feedback ----------

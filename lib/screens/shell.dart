@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
+import '../services/db.dart';
 import '../state/alerts_hub.dart';
+import 'admin_screens.dart' show DemoStrip;
 import '../state/app_state.dart';
 import 'fields_screen.dart';
 import 'home_screen.dart';
@@ -55,14 +57,25 @@ class _Shell extends StatelessWidget {
         }
       },
       child: Scaffold(
-        body: IndexedStack(
-          index: app.tab,
+        body: Column(
           children: [
-            for (var i = 0; i < _pages.length; i++)
-              Navigator(
-                key: tabNavKeys[i],
-                onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => _pages[i]),
+            if (Db.demo != null) const SafeArea(bottom: false, child: DemoStrip()),
+            Expanded(
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: Db.demo != null,
+                child: IndexedStack(
+                  index: app.tab,
+                  children: [
+                    for (var i = 0; i < _pages.length; i++)
+                      Navigator(
+                        key: tabNavKeys[i],
+                        onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => _pages[i]),
+                      ),
+                  ],
+                ),
               ),
+            ),
           ],
         ),
         // Floating bar with soft 16px corners on the cream background.

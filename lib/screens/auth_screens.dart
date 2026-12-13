@@ -290,7 +290,10 @@ class _SignupScreenState extends State<SignupScreen> {
             keyboardType: TextInputType.phone,
             textDirection: TextDirection.ltr,
             autofillHints: const [AutofillHints.telephoneNumber],
-            decoration: InputDecoration(labelText: context.tr('phone_optional'), helperText: context.tr('signup_phone_note')),
+            decoration: InputDecoration(
+              labelText: context.tr('phone_optional'),
+              helperText: context.tr('signup_phone_note'),
+            ),
             validator: (v) => (v ?? '').trim().isEmpty || normalizePhone(v!) != null ? null : context.tr('err_phone'),
           ),
           gap16,
