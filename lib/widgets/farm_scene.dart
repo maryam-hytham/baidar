@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 import '../theme.dart';
 import 'anim.dart';
 
-/// A small drawn farm that follows the time of day and the weather: sky colour, sun or moon,
-/// drifting clouds, rain, hills and a row of crops moving in the wind.
+/// A small drawn Omani farm that follows the time of day and the weather: sky colour, sun or moon,
+/// drifting clouds, rain, hills, date palms, a falaj with running water and a row of crops in the wind.
+/// The baidar's farm: the palms he climbs and the falaj he waters from.
 class FarmScene extends StatefulWidget {
   const FarmScene({super.key, this.rain = false, this.cloudy = false, this.hour});
   final bool rain, cloudy;
@@ -166,7 +167,63 @@ class _ScenePainter extends CustomPainter {
     Color shade(Color c) => Color.lerp(c, const Color(0xFF1B2430), dim)!;
     hill(0.66, 10, 0.4, shade(const Color(0xFFB7C48F)));
     hill(0.76, 8, 2.2, shade(C.oliveSoft));
+
+    // ---- Date palms on the far hill, fronds moving in the wind ----
+    for (final (px, tall, ph) in const [(0.07, 0.52, 0.0), (0.16, 0.42, 1.7), (0.9, 0.48, 3.1)]) {
+      final x0 = w * (rtl ? 1 - px : px);
+      final base = h * 0.76 - 6 * math.sin(x0 / w * math.pi * 1.6 + 2.2);
+      final topY = base - h * tall;
+      final lean = 5 + math.sin(2 * math.pi * t * 2 + ph) * 1.5;
+      final top = Offset(x0 + lean, topY);
+      final trunk = Path()
+        ..moveTo(x0 - 2.6, base)
+        ..quadraticBezierTo(x0 + lean * 0.2, (base + topY) / 2, top.dx - 1.4, top.dy)
+        ..lineTo(top.dx + 1.4, top.dy)
+        ..quadraticBezierTo(x0 + lean * 0.2 + 3, (base + topY) / 2, x0 + 2.6, base)
+        ..close();
+      canvas.drawPath(trunk, Paint()..color = shade(const Color(0xFF7A5A36)));
+      final frond = Paint()
+        ..color = shade(const Color(0xFF4E6B2C))
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.6
+        ..strokeCap = StrokeCap.round;
+      for (var k = 0; k < 8; k++) {
+        final ang = -math.pi / 2 + (k - 3.5) * 0.42 + math.sin(2 * math.pi * t * 3 + ph + k) * 0.06;
+        final len = h * (0.16 + (k % 3) * 0.02);
+        final end = top + Offset(math.cos(ang) * len, math.sin(ang) * len * 0.55 + len * 0.45);
+        final mid = top + Offset(math.cos(ang) * len * 0.55, math.sin(ang) * len * 0.55 - 3);
+        canvas.drawPath(
+          Path()
+            ..moveTo(top.dx, top.dy)
+            ..quadraticBezierTo(mid.dx, mid.dy, end.dx, end.dy),
+          frond,
+        );
+      }
+      // A bunch of dates: the baidar's share.
+      canvas.drawCircle(top + const Offset(2, 5), 2.6, Paint()..color = shade(const Color(0xFFB5652A)));
+    }
+
     hill(0.88, 5, 1.0, shade(const Color(0xFF6B7F45)));
+
+    // ---- The falaj: a narrow channel along the front with running water ----
+    final fy = h * 0.955;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Rect.fromLTWH(-4, fy - 4, w + 8, 8), const Radius.circular(3)),
+      Paint()..color = shade(const Color(0xFFB9A27C)),
+    );
+    canvas.drawRect(
+      Rect.fromLTWH(0, fy - 2.2, w, 4.4),
+      Paint()..color = shade(rain ? const Color(0xFF7FA7B8) : const Color(0xFF6FB3C8)),
+    );
+    final ripple = Paint()
+      ..color = Colors.white.withValues(alpha: p == _Phase.night ? 0.25 : 0.7)
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 14; i++) {
+      final flow = (i / 14 + t * 3) % 1; // the water runs towards the field
+      final x = (rtl ? 1 - flow : flow) * (w + 20) - 10;
+      canvas.drawLine(Offset(x, fy), Offset(x + (rtl ? -7 : 7), fy), ripple);
+    }
 
     // ---- A row of crops moving in the wind ----
     final stem = Paint()
@@ -177,7 +234,7 @@ class _ScenePainter extends CustomPainter {
     const n = 34;
     for (var i = 0; i < n; i++) {
       final x = (i + 0.5) / n * w;
-      final ground = h * 0.88 - 5 * math.sin(x / w * math.pi * 1.6 + 1.0) + 4;
+      final ground = h * 0.88 - 5 * math.sin(x / w * math.pi * 1.6 + 1.0) + 1;
       final tall = 14.0 + (i * 7 % 5) * 2;
       final sway = math.sin(2 * math.pi * (t * 4) + i * 0.45) * 3.2;
       final top = Offset(x + sway, ground - tall);

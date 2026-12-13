@@ -18,7 +18,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="Baidar – smart fertilizer and irrigation advice for your farm.">
+  <meta name="description" content="Baidar – soil health, crop, fertilizer and irrigation advice for a greener future.">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -92,6 +92,17 @@
     })();
   </script>
   <script>
+    // Saves text as a file (used for the History CSV). A BOM is added so Excel reads Arabic correctly.
+    window.baidarDownload = function (name, text) {
+      var blob = new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1500);
+    };
     // Firebase's own code is served from this site (web/firebasejs) instead of Google's gstatic CDN,
     // which some iPhones could not reach. The app waits on this before starting Firebase.
     window.baidarFirebase = new Promise(function (resolve) { window._baidarFirebaseDone = resolve; });

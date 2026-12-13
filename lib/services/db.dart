@@ -1,7 +1,12 @@
 import 'package:cloud_firestore/cloud_firestore.dart' hide Field;
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../logic/analysis.dart';
+import '../logic/extra_analysis.dart';
 import '../models/models.dart';
+import '../logic/ml.dart';
+import 'sms.dart';
+import 'weather.dart';
 
 class DeviceTakenException implements Exception {}
 
@@ -22,6 +27,18 @@ class Db {
   static final _fs = FirebaseFirestore.instance;
   static String get uid => FirebaseAuth.instance.currentUser!.uid;
 
+  /// True when the signed-in email has a document in `admins` (added from the Firebase console only).
+  /// The rules let a user read only the document named after their own email.
+  static Future<bool> isAdmin() async {
+    final email = FirebaseAuth.instance.currentUser?.email;
+    if (email == null) return false;
+    try {
+      return (await _fs.collection('admins').doc(email.toLowerCase()).get()).exists;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static DocumentReference<Map<String, dynamic>> get userDoc => _fs.collection('users').doc(uid);
   static CollectionReference<Map<String, dynamic>> get _fields => userDoc.collection('fields');
   static CollectionReference<Map<String, dynamic>> get _history => userDoc.collection('history');
@@ -41,6 +58,14 @@ class Db {
   static Stream<Map<String, dynamic>> profile() => userDoc.snapshots().map((d) => d.data() ?? const {});
 
   static Future<void> updateProfile(Map<String, dynamic> data) => userDoc.set(data, SetOptions(merge: true));
+
+  /// Saves the phone number and SMS settings. [phone] must already be in +CCNNNNNNNN form (or null to remove it).
+  static Future<void> saveSmsSettings({required String? phone, required bool smsAlerts, required String lang}) =>
+      userDoc.set({
+        'phone': phone ?? FieldValue.delete(),
+        'smsAlerts': phone != null && smsAlerts,
+        'smsLang': lang,
+      }, SetOptions(merge: true));
 
   static Future<void> sendFeedback(String text, String locale) =>
       _fs.collection('feedback').add({'uid': uid, 'text': text, 'locale': locale, 'ts': FieldValue.serverTimestamp()});
@@ -122,6 +147,21 @@ class Db {
     await batch.commit();
   }
 
+  /// Removes the History entries of one field (used by the admin Test lab, which recreates its test field).
+  static Future<void> deleteHistoryOf(String fieldId) async {
+    final snap = await _history.where('fieldId', isEqualTo: fieldId).get();
+    var batch = _fs.batch();
+    var n = 0;
+    for (final d in snap.docs) {
+      batch.delete(d.reference);
+      if (++n % 400 == 0) {
+        await batch.commit();
+        batch = _fs.batch();
+      }
+    }
+    await batch.commit();
+  }
+
   // ---------- Readings ----------
   static Stream<Reading?> latestReading(String fieldId) =>
       _readings(fieldId)
@@ -148,19 +188,45 @@ class Db {
   static Future<void> addReading(Field f, Reading r) => addReadings(f, [r]);
 
   /// Saves readings (a reading with an id, e.g. a ThingSpeak entry, is written to that id so it is
-  /// never stored twice). Advice is worked out on the phone when it is shown, so nothing else is saved.
+  /// never stored twice) and logs the Fertilizer, Irrigation, Soil Health and Crop results to History.
   static Future<void> addReadings(Field f, List<Reading> rs) async {
     if (rs.isEmpty) return;
-    final batch = _fs.batch();
-    for (final r in rs) {
-      batch.set(r.id.isEmpty ? _readings(f.id).doc() : _readings(f.id).doc(r.id), r.toMap());
+    await Models.load();
+    final weather = await WeatherService.get(f.lat, f.lng);
+    final annualRain = Models.crop == null ? null : await WeatherService.annualRain(f.lat, f.lng);
+    // A Firestore batch holds at most 500 writes; each reading writes 1 reading + 4 history entries.
+    const perBatch = 80;
+    for (var i = 0; i < rs.length; i += perBatch) {
+      final chunk = rs.skip(i).take(perBatch).toList();
+      final last = i + perBatch >= rs.length;
+      final batch = _fs.batch();
+      for (final r in chunk) {
+        final a = analyze(f, r, weather);
+        batch.set(r.id.isEmpty ? _readings(f.id).doc() : _readings(f.id).doc(r.id), r.toMap());
+        void log(String type, String key, String model) =>
+            batch.set(_history.doc(r.id.isEmpty ? null : '${f.id}_${r.id}_$type'), {
+              'fieldId': f.id,
+              'fieldName': f.name,
+              'type': type,
+              'resultKey': key,
+              'model': model,
+              'ts': Timestamp.fromDate(r.ts),
+            });
+        log('fertilizer', a.fert.locked ? 'locked' : a.fert.bestKey!, fertModelVersion);
+        log('irrigation', a.irr.level.key, irrModelVersion);
+        final soil = analyzeSoilHealth(r);
+        if (soil != null) log('soil', soil.cls.key, soilModelVersion);
+        final crop = analyzeCrop(f, r, annualRain);
+        if (crop != null) log('crop', crop.bestKey, cropModelVersion);
+      }
+      if (last && !rs.first.manual && f.deviceId != null) {
+        final newest = rs.map((r) => r.ts).reduce((a, b) => a.isAfter(b) ? a : b);
+        // Also removes a read key copied by older app versions.
+        batch.update(_devices.doc(f.deviceId), {'lastSeen': Timestamp.fromDate(newest), 'readKey': FieldValue.delete()});
+      }
+      await batch.commit();
     }
-    final newest = rs.map((r) => r.ts).reduce((a, b) => a.isAfter(b) ? a : b);
-    if (!rs.first.manual && f.deviceId != null) {
-      // Also removes a read key copied by older app versions.
-      batch.update(_devices.doc(f.deviceId), {'lastSeen': Timestamp.fromDate(newest), 'readKey': FieldValue.delete()});
-    }
-    await batch.commit();
+    await SmsAlerts.onNewReadings(f, rs, weather);
   }
 
   static Future<void> sendTestReading(String fieldId) async {
@@ -265,4 +331,11 @@ class Db {
       .where('type', isEqualTo: 'harvest')
       .snapshots()
       .map((s) => s.docs.map(HistoryEntry.fromDoc).toList()..sort((a, b) => b.ts.compareTo(a.ts)));
+
+  /// Every logged result (model runs and harvests), newest first.
+  static Stream<List<HistoryEntry>> history() => _history
+      .orderBy('ts', descending: true)
+      .limit(300)
+      .snapshots()
+      .map((s) => s.docs.map(HistoryEntry.fromDoc).toList());
 }

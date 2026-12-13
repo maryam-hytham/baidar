@@ -10,6 +10,39 @@ class WeatherService {
   WeatherService._();
 
   static final _cache = <String, (DateTime, Weather)>{};
+  static final _rainCache = <String, (DateTime, double)>{};
+
+  /// Rain over the last 12 months at the place in mm (Open-Meteo archive, free, no key), cached for a day.
+  /// The Crop Recommendation model was trained on annual rainfall. Null when offline.
+  static Future<double?> annualRain(double lat, double lng) async {
+    final key = '${lat.toStringAsFixed(2)},${lng.toStringAsFixed(2)}';
+    final hit = _rainCache[key];
+    if (hit != null && DateTime.now().difference(hit.$1) < const Duration(days: 1)) return hit.$2;
+    try {
+      final end = DateTime.now().subtract(const Duration(days: 5)); // the archive lags a few days
+      final start = end.subtract(const Duration(days: 364));
+      String d(DateTime t) =>
+          '${t.year.toString().padLeft(4, '0')}-${t.month.toString().padLeft(2, '0')}-${t.day.toString().padLeft(2, '0')}';
+      final uri = Uri.https('archive-api.open-meteo.com', '/v1/archive', {
+        'latitude': lat.toStringAsFixed(3),
+        'longitude': lng.toStringAsFixed(3),
+        'start_date': d(start),
+        'end_date': d(end),
+        'daily': 'precipitation_sum',
+        'timezone': 'auto',
+      });
+      final res = await http.get(uri).timeout(const Duration(seconds: 10));
+      if (res.statusCode != 200) return null;
+      final daily = (jsonDecode(res.body) as Map<String, dynamic>)['daily'] as Map<String, dynamic>;
+      final days = (daily['precipitation_sum'] as List).map((e) => (e as num?)?.toDouble() ?? 0.0).toList();
+      if (days.length < 300) return null; // incomplete year: do not pretend it is a yearly total
+      final total = days.fold<double>(0, (a, b) => a + b);
+      _rainCache[key] = (DateTime.now(), total);
+      return total;
+    } catch (_) {
+      return null;
+    }
+  }
 
   static Future<Weather?> get(double lat, double lng) async {
     final key = '${lat.toStringAsFixed(2)},${lng.toStringAsFixed(2)}';

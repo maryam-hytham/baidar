@@ -72,7 +72,7 @@ class IrrigationScreen extends StatelessWidget {
               gap12,
               Text(
                 context.tr('fert_used', {'s': context.tr(soilById(f.soil).key), 'c': crop}),
-                style: const TextStyle(color: C.muted, fontSize: 13),
+                style: const TextStyle(color: C.muted, fontSize: 14.5),
               ),
             ],
           ),

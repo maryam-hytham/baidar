@@ -5,9 +5,9 @@ import 'package:provider/provider.dart';
 import '../l10n/strings.dart';
 import '../state/alerts_hub.dart';
 import '../state/app_state.dart';
-import 'dashboard_screen.dart';
 import 'fields_screen.dart';
 import 'home_screen.dart';
+import 'manual_check_screen.dart';
 import 'menu_screen.dart';
 
 /// One navigator per tab so detail pages keep the bottom bar (as in the wireframes).
@@ -36,7 +36,7 @@ class HomeShell extends StatelessWidget {
 class _Shell extends StatelessWidget {
   const _Shell();
 
-  static const _pages = [HomeScreen(), DashboardScreen(), FieldsScreen()];
+  static const _pages = [HomeScreen(), ManualCheckScreen(), FieldsScreen()];
 
   @override
   Widget build(BuildContext context) {
@@ -96,9 +96,9 @@ class _Shell extends StatelessWidget {
                       label: context.tr('nav_home'),
                     ),
                     NavigationDestination(
-                      icon: const Icon(Icons.insights_outlined),
-                      selectedIcon: const Icon(Icons.insights),
-                      label: context.tr('nav_dash'),
+                      icon: const Icon(Icons.edit_note_outlined),
+                      selectedIcon: const Icon(Icons.edit_note),
+                      label: context.tr('nav_manual'),
                     ),
                     NavigationDestination(
                       icon: const Icon(Icons.landscape_outlined),

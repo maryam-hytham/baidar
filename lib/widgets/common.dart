@@ -161,14 +161,15 @@ class AppCard extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(18);
-    return Material(
-      color: color ?? C.card,
-      elevation: color == null && !dashed ? 1.5 : 0,
-      shadowColor: const Color(0x22475835),
+    final radius = BorderRadius.circular(dashed ? 10 : 18);
+    final body = Material(
+      elevation: (dashed || color != null) ? 0 : 2,
+      shadowColor: const Color(0x33000000),
+      surfaceTintColor: Colors.transparent,
+      color: color ?? (dashed ? Colors.transparent : C.card),
       shape: RoundedRectangleBorder(
         borderRadius: radius,
-        side: dashed ? const BorderSide(color: Color(0xFFCFC8AE)) : BorderSide.none,
+        side: dashed || color != null ? BorderSide.none : const BorderSide(color: C.line),
       ),
       child: InkWell(
         borderRadius: radius,
@@ -176,6 +177,7 @@ class AppCard extends StatelessWidget {
         child: Padding(padding: padding ?? const EdgeInsets.all(16), child: child),
       ),
     );
+    return dashed ? CustomPaint(foregroundPainter: _DashedBorder(radius.topLeft.x), child: body) : body;
   }
 }
 
@@ -186,6 +188,29 @@ final topIconStyle = IconButton.styleFrom(
   padding: EdgeInsets.zero,
   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
 );
+/// Dashed grey outline used by the small notes in the final design.
+class _DashedBorder extends CustomPainter {
+  _DashedBorder(this.radius);
+  final double radius;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()..addRRect(RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(radius)));
+    final paint = Paint()
+      ..color = const Color(0xFF9A9A9A)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    for (final m in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < m.length) {
+        canvas.drawPath(m.extractPath(d, d + 4), paint);
+        d += 7;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorder old) => old.radius != radius;
+}
 
 /// Rounded selectable pill (field switcher, filters).
 class Pill extends StatelessWidget {
@@ -234,11 +259,11 @@ class StatusChip extends StatelessWidget {
   final Tone tone;
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(20)),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(16)),
     child: Text(
       label,
-      style: TextStyle(color: tone.fg, fontWeight: FontWeight.w700, fontSize: 12),
+      style: TextStyle(color: tone.fg, fontWeight: FontWeight.w700, fontSize: 14.5),
     ),
   );
 }
@@ -335,7 +360,7 @@ class SectionCard extends StatelessWidget {
         Row(
           children: [
             Expanded(
-              child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              child: Text(title, style: headStyle(context.isAr, size: 22)),
             ),
             ?trailing,
           ],
@@ -356,7 +381,7 @@ class InfoBanner extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(8)),
+    decoration: BoxDecoration(color: tone.bg, borderRadius: BorderRadius.circular(12)),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -364,7 +389,7 @@ class InfoBanner extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(fontWeight: FontWeight.w600, color: C.text),
+            style: TextStyle(fontWeight: FontWeight.w700, color: tone.fg),
           ),
         ),
       ],
@@ -580,7 +605,16 @@ class PageBody extends StatelessWidget {
   /// Pull down to refresh, when given.
   final Future<void> Function()? onRefresh;
   @override
-  Widget build(BuildContext context) => SafeArea(
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFFE9F3DA), C.bg],
+        stops: [0, 0.35],
+      ),
+    ),
+    child: SafeArea(
     bottom: false,
     child: Column(
       children: [
@@ -614,6 +648,7 @@ class PageBody extends StatelessWidget {
                 ),
         ),
       ],
+    ),
     ),
   );
 }
@@ -758,7 +793,7 @@ class SourceLine extends StatelessWidget {
               Expanded(
                 child: Text(
                   context.tr(reading.manual ? 'source_manual' : 'source_live', args),
-                  style: const TextStyle(color: C.muted, fontSize: 13),
+                  style: const TextStyle(color: C.muted, fontSize: 14.5),
                 ),
               ),
             ],
@@ -771,4 +806,18 @@ class SourceLine extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The drawing of a recommended crop (assets/crops/<crop>.png). [cropKey] is the model's key, e.g. 'rc_date_palm'.
+class CropPicture extends StatelessWidget {
+  const CropPicture(this.cropKey, {super.key, this.size = 64});
+  final String cropKey;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Image.asset(
+    'assets/crops/${cropKey.replaceFirst('rc_', '')}.png',
+    width: size,
+    height: size,
+    errorBuilder: (context, error, stack) => Icon(Icons.eco_outlined, size: size * 0.6, color: C.cropFg),
+  );
 }

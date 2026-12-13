@@ -7,6 +7,7 @@ import 'l10n/strings.dart';
 import 'screens/auth_screens.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/shell.dart';
+import 'screens/splash_screen.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/common.dart';
@@ -31,18 +32,49 @@ class BaidarApp extends StatelessWidget {
       locale: Locale(app.locale),
       supportedLocales: _locales,
       localizationsDelegates: _delegates,
-      home: !app.onboarded
-          ? const OnboardingScreen()
-          : StreamBuilder<User?>(
-              stream: FirebaseAuth.instance.authStateChanges(),
-              builder: (context, snap) {
-                if (snap.connectionState == ConnectionState.waiting) {
-                  return const Scaffold(body: Center(child: LogoFull(height: 180)));
-                }
-                // Key by uid so per-user state (tab navigators, streams) resets on account switch.
-                return snap.data == null ? const LoginScreen() : HomeShell(key: ValueKey(snap.data!.uid));
-              },
-            ),
+      home: const _Entry(),
+    );
+  }
+}
+
+/// Entrance: animated logo, then sign in, then (once per account) "what the app does", then the app.
+class _Entry extends StatefulWidget {
+  const _Entry();
+  @override
+  State<_Entry> createState() => _EntryState();
+}
+
+class _EntryState extends State<_Entry> {
+  bool _splashDone = false;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.delayed(const Duration(milliseconds: 2600), () {
+      if (mounted) setState(() => _splashDone = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snap) {
+        final user = snap.data;
+        final Widget page;
+        if (!_splashDone || snap.connectionState == ConnectionState.waiting) {
+          page = const SplashScreen(key: ValueKey('splash'));
+        } else if (user == null) {
+          page = const LoginScreen(key: ValueKey('login'));
+        } else if (!app.onboardedFor(user.uid)) {
+          page = OnboardingScreen(key: ValueKey('about_${user.uid}'));
+        } else {
+          // Key by uid so per-user state (tab navigators, streams) resets on account switch.
+          page = HomeShell(key: ValueKey(user.uid));
+        }
+        return AnimatedSwitcher(duration: const Duration(milliseconds: 500), child: page);
+      },
     );
   }
 }

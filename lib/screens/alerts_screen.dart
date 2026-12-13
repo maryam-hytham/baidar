@@ -76,7 +76,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           const SizedBox(height: 4),
           Text(
             context.tr('updated_ago', {'t': timeAgo(context, hub.updatedAt)}),
-            style: const TextStyle(color: C.muted, fontSize: 13),
+            style: const TextStyle(color: C.muted, fontSize: 14.5),
           ),
           gap16,
           if (!hub.ready)
@@ -246,7 +246,7 @@ class AlertCard extends StatelessWidget {
                         decoration: BoxDecoration(color: Tone.bad.fg, borderRadius: BorderRadius.circular(20)),
                         child: Text(
                           context.tr('new_word'),
-                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                          style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
                         ),
                       ),
                   ],
@@ -258,7 +258,7 @@ class AlertCard extends StatelessWidget {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(meta, style: const TextStyle(color: C.muted, fontSize: 12)),
+                        child: Text(meta, style: const TextStyle(color: C.muted, fontSize: 13.5)),
                       ),
                       if (page != null)
                         Text(
@@ -266,7 +266,7 @@ class AlertCard extends StatelessWidget {
                           style: TextStyle(
                             color: tone == Tone.neutral ? C.olive : tone.fg,
                             fontWeight: FontWeight.w700,
-                            fontSize: 13,
+                            fontSize: 14.5,
                           ),
                         ),
                     ],

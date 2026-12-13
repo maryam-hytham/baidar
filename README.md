@@ -1,19 +1,21 @@
-# Baidar (بيدر)
+# Baidar (بيدار)
 
 **From deep roots to smart futures.**
 
 Baidar is a Flutter + Firebase app for farmers. A field station measures the soil; Baidar turns those
 readings into simple, explained advice on **fertilizer** and **irrigation**, in **Arabic and English**.
 
-- Two trained models (XGBoost for fertilizer, LightGBM for irrigation) run **on the phone**, offline.
+- Four trained models run **on the phone**, offline: XGBoost for fertilizer, LightGBM for irrigation,
+  and LightGBM for **soil health** and **crop recommendation**.
 - Every result says **why**: the readings that drove the model, each reading against its normal range,
   and what a low or high value means.
 - Field stations send data through **ThingSpeak**; the farmer only scans the device's QR code.
 - **Live weather** (Open-Meteo, free, no key) feeds rainfall and sunshine into the irrigation model.
 - Warnings and today's advice on Home; a Dashboard with charts; past seasons on each field.
 
-> Soil Health and Crop Recommendation are in the design but their models are not added yet; their
-> screens show "Coming soon".
+> **Soil Health** and **Crop Recommendation** are now in the app (Home tiles, detail screens, History).
+> They come from the `ml/` training scripts and are exported by `tool/train_extra_models.py`.
+> Read [Soil Health and Crop Recommendation](#soil-health-and-crop-recommendation) before relying on them.
 
 ---
 
@@ -101,6 +103,149 @@ flutter test
 ```
 (Needs `joblib scikit-learn xgboost lightgbm numpy`.) Update the accuracy numbers in
 `lib/logic/analysis.dart` (`fertAccuracy`, `irrAccuracy`).
+
+---
+
+## Soil Health and Crop Recommendation
+
+Both models are LightGBM classifiers. `tool/train_extra_models.py` trains LightGBM and XGBoost on the
+same 70/30 stratified split as the `ml/` scripts, keeps the more accurate one, and writes
+`assets/models/soil_health_model.json`, `assets/models/crop_model.json` and
+`test/fixtures/extra_model_cases.json`. It also checks that the exported JSON reproduces the trained
+model's probabilities before it saves anything.
+
+| | Soil Health | Crop Recommendation |
+|---|---|---|
+| Data | `ml/soil_health_model/soil_health_dataset_final.csv` (1,356 usable rows) | `ml/crop_model/oman_crop_dataset_final.csv` (1,300 rows) |
+| Inputs | pH, EC (dS/m), organic matter %, moisture %, P, K (mg/kg) | N, P, K, temperature, humidity, pH, **annual** rainfall |
+| Output | Healthy · Stressed · Nutrient deficient · Critical, plus a **score from 0 to 100** (second model below) | one of 13 crops (banana, barley, cucumber, date palm, garlic, maize, mango, onion, sorghum, sugarcane, tomato, watermelon, wheat) |
+| Test accuracy | 98.53 % (LightGBM; XGBoost 98.03 %) | 98.72 % (LightGBM; XGBoost 98.21 %) |
+| Weighted F1 | 0.985 | 0.987 |
+
+The **soil health score** (the ring on the AI readings card) comes from a third model,
+`assets/models/soil_score_model.json`: a LightGBM regression trained on the dataset's `Composite_Score` (x100) with the
+same six inputs and the same train/test split. On held-out data its mean absolute error is 0.78 points (R² 0.99).
+Like the class model, it learns the dataset's scoring rule, so it says how closely the app follows that rule, not
+how real crops respond.
+
+The accuracy values are stored in the JSON files and shown under **Settings → About the models**.
+They are measured on a held-out 30 % split. The hyper-parameters are fixed values, not the PSO search
+from the `ml/` scripts. To ship PSO-tuned models, put the best PSO parameters into `PARAMS` in
+`tool/train_extra_models.py` and run it again.
+
+**Things to know before trusting these two results:**
+- **Organic matter is not measured by the station.** A station reading carries a default of 1.5 %. The Soil
+  Health screen says so, and the default is never given as a reason. Enter organic matter by hand for a reliable result.
+- **Annual rainfall** is the last 12 months at the field from the Open-Meteo archive (cached for a day). If the
+  service cannot be reached, the training median (114.8 mm) is used and the screen says so.
+- **N, P, K scales.** The crop data has K up to 100 and P up to 95, while the station reports mg/kg. Values above the
+  training range are clipped and reported on screen. Check the sensor units against the crop dataset before a pilot.
+- **Labels in the soil data come from a scoring rule** (the `Score_*` and `Composite_Score` columns), so the model
+  learns that rule. Its accuracy says how well it copies the rule, not how well it predicts real crop outcomes.
+- Neither model has been validated on farms in Oman.
+- The field crop picker still offers the original 12 crops. Date palm, cucumber, mango, onion, tomato and others
+  are only used by the crop model, which scores the field's crop when it is one of its 13.
+
+History now logs four results per reading (fertilizer, irrigation, soil, crop). Writes are batched 80 readings at
+a time so the first import of 100 ThingSpeak entries stays under Firestore's 500-write batch limit.
+
+---
+
+## Quick check (every user, no field or device)
+
+Home shows a **Quick check** section (also on the "Add your first field" screen) with four tiles: Soil health,
+Crop recommendation, Irrigation and Fertilizer. Each opens a short form that asks only for what that model uses
+(for example pH, EC, organic matter, moisture, P and K for soil health), then shows the answer with its confidence.
+It is meant for people with a pot, a garden or a broken device who measured things themselves. **Nothing is saved**:
+no field, reading or History entry. Organic matter (soil health) and annual rainfall (crop) are optional; when left
+blank a typical value is used and the result says so. Irrigation and fertilizer answers use typical rainfall and
+sunshine because there is no location.
+
+## Admin Test lab
+
+Admins get **Settings → Admin · Test lab**, with two tabs.
+
+- **Full app test.** Pick a scenario (balanced loam, hot and drying, poor acidic soil, rising salinity). The app
+  creates a field called "Test field (admin)" in the admin's own account and fills it with 13 simulated readings
+  over the last 24 hours through the normal code path. Then **Home**, **Dashboard** and **History** buttons open
+  the real app on that field, so charts, alerts, advice and History can be tested without a device. **Delete test
+  data** removes the test field, its readings and its History entries. Real fields are never touched, and each
+  scenario run replaces the previous test field.
+- **Free test.** Type the nine readings, pick a crop and soil type, optionally use live weather for a location,
+  and run all four models. Nothing is saved.
+
+**Making someone an admin:** in the Firebase console, open Firestore, create the collection `admins`, and add a
+document whose **ID is the person's email in lower case** (e.g. `rosa@example.com`). Any fields will do (for
+example `note: "admin"`). Deploy the rules with `firebase deploy --only firestore:rules`. Delete the document to
+remove admin access.
+
+**How it is protected:** the rules let a signed-in user read only the `admins` document named after their own
+email, and nobody can list or write `admins` from the app. The Test lab only writes to the admin's own account
+(the test field), through the same rules as any user. Sign-up does not verify email addresses yet, so someone could
+register with an admin's email before the admin does. That would only let them create and delete a test field in
+their own account. If you later give admins access to other users' data, add email verification and require
+`email_verified` in the rule first.
+
+## Installing on a computer
+
+Publish the web version (`flutter build web`, then `firebase deploy --only hosting`), open the link in Chrome or
+Edge, and use **Install** (the icon at the right of the address bar, or menu → Cast, save and share → Install page
+as app). The app then opens in its own window with a Start menu and taskbar icon, and updates itself whenever you
+deploy. A native Windows build is possible later but needs Visual Studio and a replacement for the QR scanner.
+
+## Phone number and urgent SMS alerts
+
+Users can save a phone number at sign-up (optional) or under **Menu → Notifications**, turn on **Send urgent
+alerts by SMS**, and press **Send a test SMS**. Numbers are stored in international form (+96891234567);
+Omani numbers can be typed as the 8 digits. An urgent alert (watering urgent today, or critical soil health)
+puts a message in the Firestore collection `smsQueue`, at most one per field every 6 hours, and only for a fresh
+station reading. The app does not send SMS itself: the program in `tool/sms-notifier` reads the queue and sends
+each message through an SMS provider, and it runs on your own computer (setup in its README). It starts in
+dry-run mode and prints messages instead of sending them. Limits and honest caveats:
+
+- Messages are only sent while that program is running, and only after the app has received the reading, because
+  the app pulls station readings from ThingSpeak while it is open. Alerts when nobody has the app open need the
+  models to run on a server, which is not built yet.
+- An SMS provider account is needed (the code uses Twilio) and messages cost money. Check the provider's rules
+  for Oman, such as sender registration, before relying on it.
+- The rules only allow a message addressed to the number saved in the sender's own profile. The sender limits each
+  account to 4 messages a day and drops messages older than 2 hours.
+
+---
+
+## Look of the app and where things are
+
+The screens follow the final design PDF: off-white background, bold headings (Poppins for English, Cairo for Arabic)
+with a brown first word, underlined input fields, dark green buttons with rounded corners, a tab bar with icons,
+pastel status chips, dashed note boxes. For use outdoors, secondary text is dark and nothing depends on colour alone.
+
+**Opening the app:** an animated logo (it grows in, then the tagline and a progress bar), then **sign in**, then
+**"What the app does"** (once per account on each device), then the app.
+
+**Five tabs:**
+- **Home:** a coloured page with the field's device pill and alerts, a **plant that grows with the season** (it is taller
+  late in the season, its leaves turn yellow when soil health is low and droop when the field needs water), the weather
+  on a sky-coloured card, and the main readings as coloured tiles. A new user with no field sees three plain steps and a
+  button to the Manual check tab.
+- **Dashboard:** a green summary card (field, last reading, moisture, temperature, pH and the soil health score out of
+  100), then **Today at a glance** (a moisture gauge, temperature and humidity, a pH scale and nutrient bars with Low / OK /
+  High), then **AI readings** (four coloured cards: soil health, crop with a drawing of the best crop, fertilizer,
+  irrigation), then **Trends** (24 hours / 7 days / 30 days charts).
+- **Manual:** a page of its own. Pick soil health, crop, irrigation or fertilizer, type your own measurements and get
+  an answer. No field or device is needed and nothing is saved.
+- **Fields** and **History**. History has **Export CSV**: on the web it saves a file to the Downloads folder (it
+  opens in Excel, Arabic included), on phones it opens the share sheet. Settings has the same export for all results.
+
+**Settings** is grouped: profile and log out, language, notifications (alerts, daily tips, phone number and SMS),
+data and privacy (export CSV, delete account), help (six short questions), feedback, about (with the models'
+accuracy folded away), and the Test lab for admins.
+
+The Home page shows a landscape banner at the top (`assets/home/banner.png`) and a seedling photo on the "add your
+first field" card (`assets/home/seedling.jpg`). The photo was cut from a screenshot of the earlier live version;
+the banner was redrawn from the same screenshot. To use the original files, replace those two files with the same names.
+
+The crop drawings are `assets/crops/*.png`, made by `tool/make_crop_icons.py` (edit the drawing code and run it
+again to change one).
 
 ---
 
@@ -231,7 +376,8 @@ Emulators can't scan real QR codes, so type the device ID instead.
 ## Testing
 
 ```
-flutter test                                   # 23 app tests
+flutter test                                   # app tests
+flutter test test/extra_models_test.dart       # Soil Health and Crop models (Python parity + behaviour)
 flutter test test/scenarios_test.dart          # prints model results for 9 example readings
 $env:TS_CHANNEL='3590411'; $env:TS_READ_KEY='…'; flutter test test/thingspeak_live_test.dart
 ```
@@ -368,8 +514,10 @@ needed), in `assets/photos/`, 900 px wide:
 | `users/{uid}/fields/{fieldId}` | name, lat/lng, area (dunum), crop, soil, season start/length, `deviceId` |
 | `users/{uid}/fields/{fieldId}/readings/{id}` | `ts, ph, ec, n, p, k, moisture, om, temp, humidity, source` (`ts_<entry>` ids for ThingSpeak) |
 | `users/{uid}/history/{id}` | Harvests: `fieldId, fieldName, type ('harvest'), resultKey (old crop), model (new crop), ts`. Older app versions also logged one fertilizer and one irrigation result per reading here; the app no longer writes or shows those. |
+| `users/{uid}/history/{id}` | `fieldId, fieldName, type (fertilizer/irrigation/soil/crop), resultKey, model, ts` |
 | `devices/{deviceId}` | `ownerId, name, fieldId, lastSeen, channelId, readKey` (one owner per device) |
 | `stations/{deviceId}` | admin registry: `channelId`, `readKey` (read-only for the app) |
+| `admins/{email}` | admin registry, console-only: document ID = admin email in lower case |
 | `feedback/{id}` | feedback from Settings |
 
 ---
@@ -385,15 +533,19 @@ lib/
   logic/ml.dart                tree-model runner (XGBoost / LightGBM JSON) + contributions
   logic/analysis.dart          inputs, crops/soils, fertilizer & irrigation results, accuracy
   logic/reference.dart         normal ranges and their meanings
+  logic/extra_analysis.dart    Soil Health and Crop Recommendation
   logic/alerts.dart            warnings and today's advice
   services/db.dart             Firestore
   services/thingspeak.dart     channel sync
   services/weather.dart        Open-Meteo
   services/place.dart          town and region of a field (BigDataCloud reverse geocoding)
   screens/                     one file per screen
+  screens/                     one file per screen (admin_tester_screen.dart: admin model tester)
   widgets/                     shared widgets, readings table
 assets/models/                 exported models (JSON)
-tool/export_models.py          .pkl → JSON exporter
+tool/export_models.py          .pkl → JSON exporter (fertilizer, irrigation)
+tool/train_extra_models.py     trains and exports soil health and crop models
+ml/                            training scripts and datasets for those two models
 test/                          unit, parity, scenario and live tests
 firestore.rules                security rules
 ```
@@ -456,7 +608,7 @@ not secrets.
 | 2 | No push notifications | warnings don't reach a closed app | Firebase Cloud Messaging from the same function |
 | 3 | Models not validated in Oman (India data, mostly synthetic) | advice may not fit local soils and crops | field trial and agronomist review; retrain with local data |
 | 4 | EC (salinity) and pH not used by the models | salinity matters in Al-Batinah | add them in the next training (documentation §7.3) |
-| 5 | Soil Health and Crop models missing | two features show "Coming soon" | add the models |
+| 5 | Soil Health organic matter is a default; crop NPK scale unchecked | results can be off for station readings | measure or enter organic matter; check sensor units against the crop data |
 | 6 | ET₀ is a fixed value | small effect, but not real | port `predict_irrigation()`'s ET₀ |
 | 7 | Not tried with the real station and a real phone | sensor units and calibration may differ (mg/kg) | test with the hardware |
 | 8 | Release basics | | App Check, a published privacy policy page, crash reporting, store listing, Arabic text review |
@@ -484,7 +636,7 @@ not secrets.
 
 ## ملخص بالعربي
 
-**بيدر** تطبيق للمزارعين بالعربي والإنجليزي. محطة الحقل ترسل قراءات التربة إلى ThingSpeak، والتطبيق
+**بيدار** تطبيق للمزارعين بالعربي والإنجليزي. محطة الحقل ترسل قراءات التربة إلى ThingSpeak، والتطبيق
 يقرأها كل دقيقة ما دام مفتوحاً، ويحفظها في Firebase. ثم يشغّل النموذجين على الهاتف، ويعرض نصيحة
 **التسميد** و**الري** مع **السبب** و**المدى الطبيعي** لكل قراءة.
 

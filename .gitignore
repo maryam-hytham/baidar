@@ -60,3 +60,8 @@ firestore-debug.log
 tool/rules-test/node_modules/
 firebase-debug.log
 firestore-debug.log
+
+# SMS notifier
+tool/sms-notifier/node_modules/
+tool/sms-notifier/serviceAccountKey.json
+tool/sms-notifier/.env

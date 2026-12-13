@@ -19,9 +19,14 @@ service cloud.firestore {
     function optStr(field, max) { return !(field in data()) || data()[field] == null || str(data()[field], max); }
     function between(v, lo, hi) { return v is number && v >= lo && v <= hi; }
 
+    function validPhone(v) { return v is string && v.matches('^\\+[1-9][0-9]{7,14}$'); }
+
     function validProfile() {
-      return onlyKeys(['name', 'email', 'createdAt', 'urgentAlerts', 'dailyRecs', 'locale'])
-        && optStr('name', 100) && optStr('email', 200) && optStr('locale', 5);
+      return onlyKeys(['name', 'email', 'createdAt', 'urgentAlerts', 'dailyRecs', 'locale', 'phone', 'smsAlerts', 'smsLang'])
+        && optStr('name', 100) && optStr('email', 200) && optStr('locale', 5)
+        && (!('phone' in data()) || data().phone == null || validPhone(data().phone))
+        && (!('smsAlerts' in data()) || data().smsAlerts is bool)
+        && (!('smsLang' in data()) || data().smsLang in ['en', 'ar']);
     }
 
     function validField() {
@@ -98,6 +103,38 @@ service cloud.firestore {
         !exists(/databases/$(database)/documents/devices/$(deviceId))
         || get(/databases/$(database)/documents/devices/$(deviceId)).data.ownerId == me()
       );
+      allow list, write: if false;
+    }
+
+    // ---------- SMS queue ----------
+    // The app queues an urgent message here; the sender program (tool/sms-notifier, using the Admin SDK,
+    // which skips these rules) sends it. A message can only be addressed to the phone number saved in the
+    // sender's own profile and only while SMS alerts are on, so the queue cannot be used to text other people.
+    // Messages cannot be edited or deleted from the app, and the sender enforces a daily limit per account.
+    match /smsQueue/{id} {
+      allow read: if signedIn() && resource.data.ownerId == me();
+      allow create: if signedIn()
+        && id.matches('^' + me() + '_.+')
+        && onlyKeys(['ownerId', 'phone', 'text', 'kind', 'status', 'fieldId', 'createdAt'])
+        && data().ownerId == me()
+        && data().status == 'pending'
+        && data().kind in ['urgent', 'test']
+        && validPhone(data().phone)
+        && str(data().text, 300) && data().text.size() > 0
+        && optStr('fieldId', 64)
+        && data().createdAt == request.time
+        && get(/databases/$(database)/documents/users/$(me())).data.phone == data().phone
+        && get(/databases/$(database)/documents/users/$(me())).data.smsAlerts == true;
+      allow update, delete: if false;
+    }
+
+    // ---------- admins ----------
+    // One document per admin, named after the admin's email in lower case (e.g. `rosa@example.com`).
+    // Added from the Firebase console only. A user can read only the document named after their own
+    // email, so the app can ask "am I an admin?" and nobody can list or change the admins.
+    // The admin screen only runs the models on typed values: it reads and writes nothing else.
+    match /admins/{email} {
+      allow get: if signedIn() && request.auth.token.email != null && request.auth.token.email.lower() == email;
       allow list, write: if false;
     }
 

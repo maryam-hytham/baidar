@@ -10,20 +10,25 @@ import '../models/models.dart';
 import '../services/db.dart';
 import '../services/speech.dart';
 import '../services/thingspeak.dart';
+import '../services/weather.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/anim.dart';
 import '../widgets/common.dart';
+import '../widgets/farm_dashboard.dart';
 import '../widgets/farm_scene.dart';
 import '../widgets/reference_table.dart';
 import 'add_field_screen.dart';
 import 'alerts_screen.dart';
+import 'crop_screen.dart';
+import 'dashboard_screen.dart';
 import 'edit_field_screen.dart';
 import 'fertilizer_screen.dart';
 import 'field_info_screen.dart';
 import 'irrigation_screen.dart';
 import 'pair_device_screen.dart';
 import 'shell.dart';
+import 'soil_health_screen.dart';
 import 'weather_screen.dart';
 
 /// Home: what the farmer should do today on the selected field.
@@ -239,13 +244,14 @@ class HomeContent extends StatelessWidget {
       device,
       weather,
     ).where((x) => x.warning && !_shownElsewhere.contains(x.titleKey)).toList();
-    final alerts = r == null ? const <_HomeAlert>[] : _alerts(context, a, warnings);
+    final all = r == null ? const <_HomeAlert>[] : _alerts(context, a, warnings);
+    final alerts = [for (final x in all) if (!x.info && (x.tone == Tone.bad || x.tone == Tone.warn)) x];
     final raining = (weather?.rainToday ?? 0) >= 1;
 
     // Read-aloud: the field, then today's alerts in order.
     final spoken = a == null
         ? null
-        : [field.name, context.tr('today_alerts'), for (final t in alerts) t.title].join('. ');
+        : [field.name, context.tr('today_alerts'), for (final t in all) t.title].join('. ');
     var step = 0;
     Widget enter(Widget child) => FadeSlideIn(
       delay: Duration(milliseconds: 70 * step++),
@@ -312,43 +318,8 @@ class HomeContent extends StatelessWidget {
                 : null,
           ),
 
-        // ---------- 3. Today's numbers ----------
-        if (r != null)
-          enter(
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 5,
-                    child: _MoistureTile(
-                      fieldId: field.id,
-                      reading: r,
-                      history: history,
-                      onTap: () => context.read<AppState>().setTab(1),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 4,
-                    child: _WeatherTile(
-                      weather: weather,
-                      reading: r,
-                      onTap: () => _push(context, WeatherScreen(fieldId: field.id)),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    flex: 4,
-                    child: _ReadingsTile(
-                      reading: r,
-                      onTap: () => _push(context, ReadingsScreen(fieldId: field.id)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        // ---------- 3. The dashboard: live models, then the ones run on request ----------
+        if (r != null) enter(_LiveDashboard(field: field, reading: r, weather: weather, history: history)),
       ],
     );
   }
@@ -604,6 +575,10 @@ class _Greeting extends StatelessWidget {
                           context.tr(key),
                           style: displayStyle(context.isAr, size: 28, color: Colors.white).copyWith(shadows: shadow),
                         ),
+                        Text(
+                          context.tr('baidar_line'),
+                          style: const TextStyle(color: Colors.white, fontSize: 13, shadows: shadow),
+                        ),
                       ],
                     ),
                   ),
@@ -815,244 +790,6 @@ class _FieldStrip extends StatelessWidget {
   }
 }
 
-/// Soil moisture now, with a small 7-day line under it. Tap for all charts.
-class _MoistureTile extends StatefulWidget {
-  const _MoistureTile({required this.fieldId, required this.reading, required this.onTap, this.history});
-  final String fieldId;
-  final Reading reading;
-  final List<Reading>? history;
-  final VoidCallback onTap;
-  @override
-  State<_MoistureTile> createState() => _MoistureTileState();
-}
-
-class _MoistureTileState extends State<_MoistureTile> {
-  late final Stream<List<Reading>>? _week = widget.history != null
-      ? null
-      : Db.readingsSince(widget.fieldId, DateTime.now().subtract(const Duration(days: 7)));
-
-  @override
-  Widget build(BuildContext context) {
-    final r = widget.reading;
-    final (levelKey, tone, _) = moistureLevel(r);
-    Widget body(List<Reading> week) => AppCard(
-      onTap: widget.onTap,
-      padding: const EdgeInsets.fromLTRB(12, 12, 10, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(color: C.irrBg, borderRadius: BorderRadius.circular(9)),
-                child: const Icon(Icons.water_drop_rounded, size: 17, color: C.irrFg),
-              ),
-              const Spacer(),
-              CountUp(
-                value: r.moisture,
-                builder: (context, v) => Text(
-                  '${v.round()}%',
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 19, color: tone.fg),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            context.tr('moisture_7d'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: C.muted, fontSize: 11.5),
-          ),
-          Text(
-            context.tr(levelKey),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: tone.fg, fontSize: 12.5, fontWeight: FontWeight.w800),
-          ),
-          const Spacer(),
-          SizedBox(
-            height: 30,
-            width: double.infinity,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: 1),
-              duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 1100),
-              curve: Curves.easeInOutCubic,
-              builder: (context, v, _) => CustomPaint(painter: _Sparkline([for (final x in week) x.moisture], v)),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Row(
-            children: [
-              const Icon(Icons.show_chart_rounded, size: 13, color: C.irrFg),
-              const SizedBox(width: 3),
-              Text(
-                context.tr('charts_word'),
-                style: const TextStyle(color: C.irrFg, fontSize: 11, fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-    if (widget.history != null) return body(widget.history!);
-    return StreamBuilder<List<Reading>>(stream: _week, builder: (context, snap) => body(snap.data ?? [r]));
-  }
-}
-
-/// A tiny line of soil moisture (0–100%) with the healthy 40–60% band behind it.
-class _Sparkline extends CustomPainter {
-  _Sparkline(this.values, [this.progress = 1]);
-  final List<double> values;
-
-  /// How much of the line is drawn (0–1), for the drawing-in animation.
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    double y(double v) => size.height - (v.clamp(0, 100) / 100) * size.height;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(Rect.fromLTRB(0, y(60), size.width, y(40)), const Radius.circular(3)),
-      Paint()..color = Tone.good.bg,
-    );
-    if (values.length < 2) {
-      if (values.isNotEmpty) canvas.drawCircle(Offset(size.width, y(values.first)), 3, Paint()..color = C.irrFg);
-      return;
-    }
-    canvas.save();
-    canvas.clipRect(Rect.fromLTWH(0, -4, size.width * progress + 4, size.height + 8));
-    final step = size.width / (values.length - 1);
-    final line = Path()..moveTo(0, y(values.first));
-    for (var i = 1; i < values.length; i++) {
-      line.lineTo(i * step, y(values[i]));
-    }
-    final fill = Path.from(line)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(
-      fill,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0x553C7A8C), Color(0x003C7A8C)],
-        ).createShader(Offset.zero & size),
-    );
-    canvas.drawPath(
-      line,
-      Paint()
-        ..color = C.irrFg
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round,
-    );
-    canvas.restore();
-    if (progress >= 1) canvas.drawCircle(Offset(size.width, y(values.last)), 3, Paint()..color = C.irrFg);
-  }
-
-  @override
-  bool shouldRepaint(_Sparkline old) => old.values != values || old.progress != progress;
-}
-
-/// Small square card: icon, title, value, one line under it.
-class _Tile extends StatelessWidget {
-  const _Tile({required this.icon, required this.title, required this.value, this.sub, this.tone, this.onTap});
-  final IconData icon;
-  final String title, value;
-  final String? sub;
-  final Tone? tone;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = tone ?? Tone.neutral;
-    return AppCard(
-      onTap: onTap,
-      padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(color: t.bg, borderRadius: BorderRadius.circular(9)),
-            child: Icon(icon, size: 17, color: t.fg),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: C.muted, fontSize: 11.5),
-          ),
-          Text(
-            value,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, height: 1.2),
-          ),
-          if (sub != null) ...[
-            const SizedBox(height: 2),
-            Text(
-              sub!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: C.muted, fontSize: 11),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _WeatherTile extends StatelessWidget {
-  const _WeatherTile({required this.weather, required this.reading, this.onTap});
-  final Weather? weather;
-  final Reading reading;
-  final VoidCallback? onTap;
-  @override
-  Widget build(BuildContext context) {
-    final w = weather;
-    final rainy = w != null && w.rainToday >= 1;
-    return _Tile(
-      icon: rainy ? Icons.water_drop_outlined : Icons.wb_sunny_outlined,
-      title: context.tr('weather_word'),
-      value: w == null
-          ? '${reading.temp.round()}° · ${reading.humidity.round()}%'
-          : '${w.tMax.round()}° / ${w.tMin.round()}°',
-      sub: w == null ? context.tr('from_station') : context.tr('rain_mm', {'r': f1(w.rainToday)}),
-      tone: Tone.ok,
-      onTap: onTap,
-    );
-  }
-}
-
-/// How many readings are in the normal range; opens all readings with explanations.
-class _ReadingsTile extends StatelessWidget {
-  const _ReadingsTile({required this.reading, required this.onTap});
-  final Reading reading;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    final rows = refRows(fertSpecs, reading);
-    final off = rows.where((r) => !r.normal).toList();
-    return _Tile(
-      icon: Icons.sensors_rounded,
-      title: context.tr('readings_word'),
-      value: context.tr('x_of_y_normal', {'x': rows.length - off.length, 'y': rows.length}),
-      sub: off.isEmpty ? context.tr('all_in_range') : context.tr(off.first.spec.labelKey),
-      tone: off.isEmpty ? Tone.good : Tone.warn,
-      onTap: onTap,
-    );
-  }
-}
-
-/// All latest readings with what out-of-range values mean and the normal-range table.
 class ReadingsScreen extends StatelessWidget {
   const ReadingsScreen({super.key, required this.fieldId});
   final String fieldId;
@@ -1083,4 +820,70 @@ class ReadingsScreen extends StatelessWidget {
       ],
     ),
   );
+}
+
+/// Streams the last 7 days of readings for the charts and hands them to the dashboard.
+class _LiveDashboard extends StatefulWidget {
+  const _LiveDashboard({required this.field, required this.reading, required this.weather, this.history});
+  final Field field;
+  final Reading reading;
+  final Weather? weather;
+
+  /// Sample readings (preview); null = read them from the database.
+  final List<Reading>? history;
+  @override
+  State<_LiveDashboard> createState() => _LiveDashboardState();
+}
+
+class _LiveDashboardState extends State<_LiveDashboard> {
+  Stream<List<Reading>>? _week;
+  double? _rain;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(_LiveDashboard old) {
+    super.didUpdateWidget(old);
+    if (old.field.id != widget.field.id) _load();
+  }
+
+  void _load() {
+    final f = widget.field;
+    _week = widget.history != null ? null : Db.readingsSince(f.id, DateTime.now().subtract(const Duration(days: 7)));
+    _rain = null;
+    WeatherService.annualRain(f.lat, f.lng).then((v) {
+      if (mounted && f.id == widget.field.id) setState(() => _rain = v);
+    });
+  }
+
+  void _push(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+
+  Widget _board(List<Reading> history) {
+    final id = widget.field.id;
+    return FarmDashboard(
+      field: widget.field,
+      reading: widget.reading,
+      history: history,
+      weather: widget.weather,
+      annualRain: _rain,
+      links: DashLinks(
+        soil: () => _push(SoilHealthScreen(fieldId: id)),
+        water: () => _push(IrrigationScreen(fieldId: id)),
+        fertilizer: () => _push(FertilizerScreen(fieldId: id)),
+        crop: () => _push(CropScreen(fieldId: id)),
+        weather: () => _push(WeatherScreen(fieldId: id)),
+        readings: () => _push(ReadingsScreen(fieldId: id)),
+        moreCharts: () => _push(const DashboardScreen()),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.history != null
+      ? _board(widget.history!)
+      : StreamBuilder<List<Reading>>(stream: _week, builder: (context, snap) => _board(snap.data ?? const []));
 }

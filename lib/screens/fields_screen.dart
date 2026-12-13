@@ -188,7 +188,7 @@ class _FieldCard extends StatelessWidget {
                       ),
                       Text(
                         '${context.tr(cropById(f.crop).key)} · ${context.tr(soilById(f.soil).key)} · $area',
-                        style: const TextStyle(color: C.muted, fontSize: 13),
+                        style: const TextStyle(color: C.muted, fontSize: 14.5),
                       ),
                     ],
                   ),
@@ -242,7 +242,7 @@ class _FieldCard extends StatelessWidget {
                       if (d != null)
                         Text(
                           context.tr('last_reading_ago', {'t': timeAgo(context, d.lastSeen)}),
-                          style: const TextStyle(color: C.muted, fontSize: 12),
+                          style: const TextStyle(color: C.muted, fontSize: 13.5),
                         ),
                     ],
                   ),

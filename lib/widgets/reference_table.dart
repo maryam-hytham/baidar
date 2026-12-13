@@ -16,8 +16,8 @@ class ReferenceTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const head = TextStyle(color: C.muted, fontSize: 12, fontWeight: FontWeight.w700);
-    const cell = TextStyle(fontSize: 13);
+    const head = TextStyle(color: C.muted, fontSize: 13.5, fontWeight: FontWeight.w700);
+    const cell = TextStyle(fontSize: 14.5);
     final off = rows.where((r) => !r.normal).toList();
     Widget pad(Widget w) => Padding(padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2), child: w);
 
@@ -51,7 +51,7 @@ class ReferenceTable extends StatelessWidget {
                       children: [
                         Text(context.tr(r.spec.labelKey), style: cell.copyWith(fontWeight: FontWeight.w700)),
                         if (r.spec.subUnit != null)
-                          Text(context.tr('unit_mgkg'), style: const TextStyle(color: C.muted, fontSize: 11)),
+                          Text(context.tr('unit_mgkg'), style: const TextStyle(color: C.muted, fontSize: 12.5)),
                       ],
                     ),
                   ),
@@ -126,7 +126,7 @@ class _ReadingsOverviewState extends State<ReadingsOverview> {
                   style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
                 ),
               ),
-              Text(timeAgo(context, widget.time), style: const TextStyle(color: C.muted, fontSize: 12)),
+              Text(timeAgo(context, widget.time), style: const TextStyle(color: C.muted, fontSize: 13.5)),
             ],
           ),
           gap12,
@@ -161,7 +161,7 @@ class _ReadingsOverviewState extends State<ReadingsOverview> {
                       TextSpan(text: context.tr(r.spec.meaningKey(r.band))),
                     ],
                   ),
-                  style: const TextStyle(fontSize: 13, height: 1.35),
+                  style: const TextStyle(fontSize: 14.5, height: 1.35),
                 ),
               ),
           ],
@@ -192,7 +192,7 @@ class _ReadingTile extends StatelessWidget {
         children: [
           Text(
             context.tr('short_${row.spec.feature}'),
-            style: const TextStyle(fontSize: 12, color: C.muted),
+            style: const TextStyle(fontSize: 13.5, color: C.muted),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -202,7 +202,7 @@ class _ReadingTile extends StatelessWidget {
           ),
           Text(
             context.tr('cond_${row.band.name}'),
-            style: TextStyle(fontSize: 11, color: tone.fg, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 12.5, color: tone.fg, fontWeight: FontWeight.w600),
           ),
         ],
       ),

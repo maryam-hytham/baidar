@@ -8,14 +8,16 @@ import 'package:provider/provider.dart';
 import '../l10n/strings.dart';
 import '../logic/alerts.dart';
 import '../logic/analysis.dart';
+import '../logic/extra_analysis.dart';
 import '../logic/ml.dart';
 import '../models/models.dart';
 import '../services/db.dart';
 import '../services/weather.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
+import '../widgets/ai_cards.dart';
 import '../widgets/common.dart';
-import 'shell.dart';
+import '../widgets/visuals.dart';
 
 /// Farm dashboard: key numbers for the selected field and charts of its readings over time.
 class DashboardScreen extends StatefulWidget {
@@ -33,7 +35,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final selectedId = context.select<AppState, String?>((a) => a.selectedFieldId);
     return Scaffold(
       body: PageBody(
-        onMenu: () => openMenu(context),
+        showBack: true,
         children: [
           DisplayTitle(context.tr('dash_t1'), context.tr('dash_t2')),
           gap12,
@@ -45,7 +47,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 if (!snap.hasData) return const Loading();
                 final fields = snap.data!;
                 if (fields.isEmpty) {
-                  return EmptyState(icon: Icons.insights_outlined, title: context.tr('no_fields_title'));
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      EmptyState(icon: Icons.insights_outlined, title: context.tr('no_fields_title')),
+                      gap12,
+                      OutlinedButton.icon(
+                        onPressed: () => context.read<AppState>().setTab(1),
+                        icon: const Icon(Icons.edit_note_outlined),
+                        label: Text(context.tr('try_manual')),
+                      ),
+                    ],
+                  );
                 }
                 final field = fields.firstWhere((f) => f.id == selectedId, orElse: () => fields.first);
                 final device = (dSnap.data ?? const <Device>[]).where((d) => d.id == field.deviceId).firstOrNull;
@@ -73,6 +86,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                       gap12,
                     ],
+                    _DashHero(key: ValueKey('hero_${field.id}'), field: field, device: device),
+                    const SizedBox(height: 22),
+                    // ---------- Today at a glance: the readings as pictures ----------
+                    const _SectionHeader(Icons.visibility_outlined, 'glance_title', 'glance_sub'),
+                    gap12,
+                    _Glance(key: ValueKey('glance_${field.id}'), field: field),
+                    const SizedBox(height: 24),
+                    // ---------- AI readings: the four models ----------
+                    const _SectionHeader(Icons.auto_awesome_outlined, 'ai_readings', 'ai_readings_sub'),
+                    gap12,
+                    _AiSection(key: ValueKey('ai_${field.id}'), field: field),
+                    const SizedBox(height: 24),
+                    // ---------- Trends: 24 hours, 7 days, 30 days ----------
+                    const _SectionHeader(Icons.show_chart, 'dash_trends', 'dash_trends_sub'),
+                    gap12,
                     _FieldDashboard(key: ValueKey(field.id), field: field, device: device),
                   ],
                 );
@@ -83,6 +111,290 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
+}
+
+/// A title with a small icon and a plain-language line under it.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.icon, this.titleKey, this.subKey);
+  final IconData icon;
+  final String titleKey, subKey;
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Container(
+        width: 42,
+        height: 42,
+        decoration: const BoxDecoration(color: C.cropBg, shape: BoxShape.circle),
+        child: Icon(icon, color: C.olive, size: 22),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(context.tr(titleKey), style: headStyle(context.isAr, size: 28)),
+            Text(context.tr(subKey), style: const TextStyle(color: C.muted, fontSize: 14)),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+/// The latest readings as pictures: a moisture gauge, temperature and humidity, a pH scale and nutrient bars.
+class _Glance extends StatefulWidget {
+  const _Glance({super.key, required this.field});
+  final Field field;
+  @override
+  State<_Glance> createState() => _GlanceState();
+}
+
+class _GlanceState extends State<_Glance> {
+  late final Stream<Reading?> _latest = Db.latestReading(widget.field.id);
+
+  Widget _title(BuildContext context, IconData icon, Color color, String key) => Row(
+    children: [
+      Icon(icon, color: color, size: 24),
+      const SizedBox(width: 8),
+      Text(context.tr(key), style: headStyle(context.isAr, size: 22)),
+    ],
+  );
+
+  Widget _stat(BuildContext context, IconData icon, Color bg, Color accent, String label, String value) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(20)),
+    child: Row(
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+          child: Icon(icon, color: Colors.white, size: 23),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label, style: const TextStyle(color: C.text, fontSize: 14)),
+              Text(value, style: headStyle(context.isAr, size: 26)),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<Reading?>(
+    stream: _latest,
+    builder: (context, snap) {
+      final r = snap.data;
+      if (r == null) return const SizedBox.shrink();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _title(context, Icons.water_drop_outlined, C.irrFg, 'r_moisture'),
+                gap8,
+                MoistureGauge(value: r.moisture),
+              ],
+            ),
+          ),
+          gap12,
+          Row(
+            children: [
+              Expanded(
+                child: _stat(context, Icons.thermostat, const Color(0xFFFDE9D2), const Color(0xFFE08A2B), context.tr('r_temp'),
+                    '${f0(r.temp)}°C'),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _stat(context, Icons.cloud_outlined, const Color(0xFFDDF0EE), const Color(0xFF2A9D8F), context.tr('r_humidity'),
+                    '${f0(r.humidity)}%'),
+              ),
+            ],
+          ),
+          gap12,
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _title(context, Icons.science_outlined, const Color(0xFF8A5AB0), 'ph_title'),
+                gap12,
+                PhBar(value: r.ph),
+              ],
+            ),
+          ),
+          gap12,
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _title(context, Icons.spa_outlined, C.cropFg, 'nutrients_title'),
+                gap12,
+                NutrientBars(reading: r),
+              ],
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+/// Green summary card at the top of the Dashboard: field, last reading, three key numbers and the soil health score.
+class _DashHero extends StatefulWidget {
+  const _DashHero({super.key, required this.field, required this.device});
+  final Field field;
+  final Device? device;
+  @override
+  State<_DashHero> createState() => _DashHeroState();
+}
+
+class _DashHeroState extends State<_DashHero> {
+  late final Stream<Reading?> _latest = Db.latestReading(widget.field.id);
+  bool _models = Models.loaded;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_models) Models.load().then((_) => mounted ? setState(() => _models = true) : null);
+  }
+
+  Widget _pill(IconData icon, String text) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+    decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: Colors.white, size: 16),
+        const SizedBox(width: 6),
+        Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+      ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<Reading?>(
+    stream: _latest,
+    builder: (context, snap) {
+      final r = snap.data;
+      final soil = (r != null && _models) ? analyzeSoilHealth(r) : null;
+      final score = soil?.score;
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFF3F5A24), Color(0xFF6C8F3B)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(widget.field.name, style: headStyle(context.isAr, size: 28, color: Colors.white)),
+                  const SizedBox(height: 4),
+                  Text(
+                    r == null
+                        ? context.tr('dash_hero_none')
+                        : context.tr('last_reading_ago', {'t': timeAgo(context, r.ts)}),
+                    style: const TextStyle(color: Colors.white70, fontSize: 14),
+                  ),
+                  if (r != null) ...[
+                    const SizedBox(height: 14),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _pill(Icons.water_drop_outlined, '${f0(r.moisture)}%'),
+                        _pill(Icons.thermostat, '${f0(r.temp)}°C'),
+                        _pill(Icons.science_outlined, 'pH ${f1(r.ph)}'),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (score != null) ...[
+              const SizedBox(width: 12),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 92,
+                    height: 92,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        SizedBox(
+                          width: 92,
+                          height: 92,
+                          child: CircularProgressIndicator(
+                            value: score / 100,
+                            strokeWidth: 9,
+                            color: Colors.white,
+                            backgroundColor: Colors.white24,
+                          ),
+                        ),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('${score.round()}', style: headStyle(context.isAr, size: 34, color: Colors.white)),
+                            const Text('/100', style: TextStyle(color: Colors.white70, fontSize: 11, height: 0.9)),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(context.tr('soil_health'), style: const TextStyle(color: Colors.white, fontSize: 13)),
+                ],
+              ),
+            ],
+          ],
+        ),
+      );
+    },
+  );
+}
+
+/// The four AI model cards for the latest reading of the field.
+class _AiSection extends StatefulWidget {
+  const _AiSection({super.key, required this.field});
+  final Field field;
+  @override
+  State<_AiSection> createState() => _AiSectionState();
+}
+
+class _AiSectionState extends State<_AiSection> {
+  late final Stream<Reading?> _latest = Db.latestReading(widget.field.id);
+  bool _models = Models.loaded;
+  Weather? _weather;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_models) Models.load().then((_) => mounted ? setState(() => _models = true) : null);
+    WeatherService.get(widget.field.lat, widget.field.lng).then((w) => mounted ? setState(() => _weather = w) : null);
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<Reading?>(
+    stream: _latest,
+    builder: (context, snap) {
+      if (!_models || snap.connectionState == ConnectionState.waiting) return const Loading();
+      return AiReadings(field: widget.field, reading: snap.data, weather: _weather);
+    },
+  );
 }
 
 enum DashSpan { day, week, month }
@@ -297,7 +609,7 @@ class DashboardContent extends StatelessWidget {
         gap12,
         _IrrigationShare(levels: irrLevels),
         gap8,
-        Text(context.tr('dash_note'), style: const TextStyle(color: C.muted, fontSize: 12)),
+        Text(context.tr('dash_note'), style: const TextStyle(color: C.muted, fontSize: 13.5)),
       ],
     );
   }
@@ -431,7 +743,7 @@ class _KpiGrid extends StatelessWidget {
                             k.label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: C.muted, fontSize: 12),
+                            style: const TextStyle(color: C.muted, fontSize: 13.5),
                           ),
                         ),
                       ],
@@ -447,7 +759,7 @@ class _KpiGrid extends StatelessWidget {
                         color: k.tone == Tone.neutral ? C.text : k.tone.fg,
                       ),
                     ),
-                    if (k.sub != null) Text(k.sub!, style: const TextStyle(color: C.muted, fontSize: 11)),
+                    if (k.sub != null) Text(k.sub!, style: const TextStyle(color: C.muted, fontSize: 12.5)),
                   ],
                 ),
               ),
@@ -469,7 +781,7 @@ class _ChartCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-        Text(subtitle, style: const TextStyle(color: C.muted, fontSize: 12)),
+        Text(subtitle, style: const TextStyle(color: C.muted, fontSize: 13.5)),
         gap8,
         Wrap(
           spacing: 12,
@@ -484,7 +796,7 @@ class _ChartCard extends StatelessWidget {
                     decoration: BoxDecoration(color: color, shape: BoxShape.circle),
                   ),
                   const SizedBox(width: 4),
-                  Text(label, style: const TextStyle(fontSize: 12)),
+                  Text(label, style: const TextStyle(fontSize: 13.5)),
                 ],
               ),
           ],
@@ -512,19 +824,19 @@ class _IrrigationShare extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(context.tr('dash_irr_share'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
-          Text(context.tr('dash_irr_share_sub'), style: const TextStyle(color: C.muted, fontSize: 12)),
+          Text(context.tr('dash_irr_share_sub'), style: const TextStyle(color: C.muted, fontSize: 13.5)),
           gap12,
           for (final l in IrrLevel.values) ...[
             Row(
               children: [
-                SizedBox(width: 78, child: Text(context.tr(l.key), style: const TextStyle(fontSize: 13))),
+                SizedBox(width: 78, child: Text(context.tr(l.key), style: const TextStyle(fontSize: 14.5))),
                 Expanded(child: Bar(n == 0 ? 0 : levels.where((x) => x == l).length / n, l.tone.fg)),
                 SizedBox(
                   width: 44,
                   child: Text(
                     '${n == 0 ? 0 : (100 * levels.where((x) => x == l).length / n).round()}%',
                     textAlign: TextAlign.end,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],

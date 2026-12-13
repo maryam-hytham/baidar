@@ -134,7 +134,7 @@ class _AddFieldScreenState extends State<AddFieldScreen> {
             _point == null
                 ? context.tr('map_hint')
                 : '${_point!.latitude.toStringAsFixed(4)}°, ${_point!.longitude.toStringAsFixed(4)}°',
-            style: const TextStyle(color: C.muted, fontSize: 12),
+            style: const TextStyle(color: C.muted, fontSize: 13.5),
           ),
           const SizedBox(height: 20),
           Text(context.tr('about_field'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),

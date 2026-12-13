@@ -124,7 +124,7 @@ class _EditFieldScreenState extends State<EditFieldScreen> {
         const SizedBox(height: 24),
         FilledButton(onPressed: _busy ? null : _save, child: Text(context.tr('save'))),
         gap8,
-        Text(context.tr('crops_note'), style: const TextStyle(color: C.muted, fontSize: 12)),
+        Text(context.tr('crops_note'), style: const TextStyle(color: C.muted, fontSize: 13.5)),
       ],
     ),
   );
