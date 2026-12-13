@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
+import '../logic/phone.dart';
 import '../services/db.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -224,6 +225,7 @@ class SignupScreen extends StatefulWidget {
 class _SignupScreenState extends State<SignupScreen> {
   final _form = GlobalKey<FormState>();
   final _name = TextEditingController(), _email = TextEditingController(), _pw = TextEditingController();
+  final _phone = TextEditingController();
   bool _busy = false;
 
   Future<void> _submit() async {
@@ -236,6 +238,11 @@ class _SignupScreenState extends State<SignupScreen> {
       );
       await cred.user?.updateDisplayName(_name.text.trim());
       await Db.createProfile(_name.text.trim(), _email.text.trim());
+      final phone = normalizePhone(_phone.text);
+      if (phone != null) {
+        // Typing a number here, next to the note that says urgent alerts will be sent to it, turns SMS alerts on.
+        await Db.saveSmsSettings(phone: phone, smsAlerts: true, lang: mounted ? context.read<AppState>().locale : 'en');
+      }
       if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     } catch (e) {
       if (mounted) toast(context, _authError(context, e));
@@ -267,6 +274,15 @@ class _SignupScreenState extends State<SignupScreen> {
             autofillHints: const [AutofillHints.email],
             decoration: InputDecoration(labelText: context.tr('email')),
             validator: (v) => _emailRe.hasMatch(v?.trim() ?? '') ? null : context.tr('err_email'),
+          ),
+          gap16,
+          TextFormField(
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            textDirection: TextDirection.ltr,
+            autofillHints: const [AutofillHints.telephoneNumber],
+            decoration: InputDecoration(labelText: context.tr('phone_optional'), helperText: context.tr('signup_phone_note')),
+            validator: (v) => (v ?? '').trim().isEmpty || normalizePhone(v!) != null ? null : context.tr('err_phone'),
           ),
           gap16,
           _PasswordField(

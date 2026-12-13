@@ -20,6 +20,8 @@ await env.withSecurityRulesDisabled(async (ctx) => {
   const db = ctx.firestore();
   await setDoc(doc(db, 'stations/BDR-0001'), { channelId: '3590411', readKey: 'SECRETKEY' });
   await setDoc(doc(db, 'stations/DEMO-001'), { note: 'demo' });
+  await setDoc(doc(db, 'admins/boss@oxia.test'), { note: 'admin' });
+  await setDoc(doc(db, 'users/carol'), { name: 'Carol', phone: '+96891234567', smsAlerts: true });
   await setDoc(doc(db, 'devices/OLD-1'), { ownerId: 'alice', name: 'Old', fieldId: 'f1', channelId: '1', readKey: 'LEGACY' });
 });
 
@@ -35,6 +37,22 @@ const reading = { ts: Timestamp.now(), ph: 7, ec: 1, n: 40, p: 50, k: 30, moistu
 
 console.log('Profile & fields');
 await t('owner creates profile', () => assertSucceeds(setDoc(doc(alice, 'users/alice'), { name: 'A', email: 'a@x.com', urgentAlerts: true, dailyRecs: true, createdAt: serverTimestamp() })));
+const boss = env.authenticatedContext('boss', { email: 'Boss@Oxia.test' }).firestore();
+await t('an admin can read their own admins document', () => assertSucceeds(getDoc(doc(boss, 'admins/boss@oxia.test'))));
+await t('others cannot read an admins document', () => assertFails(getDoc(doc(bob, 'admins/boss@oxia.test'))));
+await t('nobody can list admins', () => assertFails(getDocs(collection(boss, 'admins'))));
+await t('nobody can write admins', () => assertFails(setDoc(doc(boss, 'admins/me@x.com'), { note: 'x' })));
+
+const carol = env.authenticatedContext('carol').firestore();
+const sms = (over = {}) => ({ ownerId: 'carol', phone: '+96891234567', text: 'Baidar URGENT: test', kind: 'urgent', status: 'pending', createdAt: serverTimestamp(), ...over });
+await t('profile accepts a phone number and SMS settings', () => assertSucceeds(setDoc(doc(carol, 'users/carol'), { name: 'Carol', phone: '+96891234567', smsAlerts: true, smsLang: 'ar' })));
+await t('profile rejects a badly formed phone number', () => assertFails(setDoc(doc(carol, 'users/carol'), { name: 'Carol', phone: '12 abc' })));
+await t('owner can queue an SMS to the number in their profile', () => assertSucceeds(setDoc(doc(carol, 'smsQueue/carol_f1_1'), sms())));
+await t('an SMS cannot be queued to a different number', () => assertFails(setDoc(doc(carol, 'smsQueue/carol_f1_2'), sms({ phone: '+96899999999' }))));
+await t('an SMS cannot be queued in someone else\'s name', () => assertFails(setDoc(doc(carol, 'smsQueue/bob_f1_1'), sms({ ownerId: 'bob' }))));
+await t('a queued SMS must start as pending', () => assertFails(setDoc(doc(carol, 'smsQueue/carol_f1_3'), sms({ status: 'sent' }))));
+await t('a queued SMS cannot be edited', () => assertFails(setDoc(doc(carol, 'smsQueue/carol_f1_1'), sms({ text: 'changed' }))));
+await t('only the owner can read a queued SMS', () => assertFails(getDoc(doc(bob, 'smsQueue/carol_f1_1'))));
 await t('others cannot read a profile', () => assertFails(getDoc(doc(bob, 'users/alice'))));
 await t('signed-out users read nothing', () => assertFails(getDoc(doc(anon, 'users/alice'))));
 await t('profile rejects unknown fields', () => assertFails(setDoc(doc(alice, 'users/alice'), { name: 'A', isAdmin: true })));
@@ -50,6 +68,10 @@ await t('valid reading', () => assertSucceeds(setDoc(doc(alice, 'users/alice/fie
 await t('reading rejects a bad source', () => assertFails(setDoc(doc(alice, 'users/alice/fields/f1/readings/x'), { ...reading, source: 'hacker' })));
 await t('reading rejects text values', () => assertFails(setDoc(doc(alice, 'users/alice/fields/f1/readings/y'), { ...reading, n: 'lots' })));
 await t('valid history entry', () => assertSucceeds(setDoc(doc(alice, 'users/alice/history/h1'), { fieldId: 'f1', fieldName: 'North', type: 'irrigation', resultKey: 'irr_medium', model: 'lightgbm-1', ts: Timestamp.now() })));
+await t('valid soil and crop history entries', async () => {
+  await assertSucceeds(setDoc(doc(alice, 'users/alice/history/h2'), { fieldId: 'f1', fieldName: 'North', type: 'soil', resultKey: 'sh_healthy', model: 'lightgbm-1', ts: Timestamp.now() }));
+  await assertSucceeds(setDoc(doc(alice, 'users/alice/history/h3'), { fieldId: 'f1', fieldName: 'North', type: 'crop', resultKey: 'rc_date_palm', model: 'lightgbm-1', ts: Timestamp.now() }));
+});
 
 console.log('Devices & registry');
 await t('cannot pair an unregistered device', () => assertFails(setDoc(doc(alice, 'devices/FAKE-9'), { ownerId: 'alice', name: 'x', fieldId: 'f1', pairedAt: serverTimestamp(), lastSeen: null, channelId: null })));

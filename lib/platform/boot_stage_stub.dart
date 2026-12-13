@@ -1,0 +1,1 @@
+void bootStage(String stage) {}

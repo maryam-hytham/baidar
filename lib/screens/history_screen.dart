@@ -1,8 +1,13 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:share_plus/share_plus.dart';
 
 import '../l10n/strings.dart';
 import '../models/models.dart';
+import '../platform/file_download.dart';
 import '../services/db.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
@@ -15,6 +20,41 @@ const _types = {
   'irrigation': ('irrigation', Icons.water_drop_outlined, C.irrBg, C.irrFg),
 };
 
+/// Saves [entries] as a CSV file: a download on the web (Downloads folder), the share sheet on phones.
+/// Opens correctly in Excel, including Arabic. Used by History and by Settings.
+Future<void> exportHistoryCsv(BuildContext context, List<HistoryEntry> entries) async {
+  if (entries.isEmpty) {
+    toast(context, context.tr('csv_empty'));
+    return;
+  }
+  String esc(String s) => '"${s.replaceAll('"', '""')}"';
+  final fmt = DateFormat('yyyy-MM-dd HH:mm');
+  final csv = [
+    'Date,Field,Type,Result,Model',
+    for (final e in entries)
+      [
+        fmt.format(e.ts),
+        esc(e.fieldName),
+        esc(context.tr(_types[e.type]?.$1 ?? e.type)),
+        esc(context.tr(e.resultKey)),
+        e.model,
+      ].join(','),
+  ].join('\r\n');
+  final name = 'baidar-history-${DateFormat('yyyy-MM-dd').format(DateTime.now())}.csv';
+  final saved = context.tr('csv_saved', {'n': name});
+  if (downloadTextFile(name, csv)) {
+    toast(context, saved);
+    return;
+  }
+  await SharePlus.instance.share(
+    ShareParams(
+      files: [XFile.fromData(Uint8List.fromList(utf8.encode('\ufeff$csv')), mimeType: 'text/csv', name: name)],
+      fileNameOverrides: [name],
+      subject: name,
+    ),
+  );
+}
+
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
   @override
@@ -26,21 +66,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   String? _filter;
   List<HistoryEntry> _last = const [];
 
-  Future<void> _export() async {
-    String esc(String s) => '"${s.replaceAll('"', '""')}"';
-    final rows = [
-      'date,field,type,result,model',
-      for (final e in _last)
-        [
-          e.ts.toIso8601String(),
-          esc(e.fieldName),
-          esc(context.tr(_types[e.type]?.$1 ?? e.type)),
-          esc(context.tr(e.resultKey)),
-          e.model,
-        ].join(','),
-    ];
-    await SharePlus.instance.share(ShareParams(text: rows.join('\n'), subject: 'Baidar history'));
-  }
+  Future<void> _export() => exportHistoryCsv(context, _last);
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -54,8 +80,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
             OutlinedButton.icon(
               onPressed: _export,
               style: OutlinedButton.styleFrom(minimumSize: const Size(0, 38)),
-              icon: const Icon(Icons.ios_share, size: 18),
-              label: Text(context.tr('export')),
+              icon: const Icon(Icons.download_outlined, size: 18),
+              label: Text(context.tr('export_csv')),
             ),
           ],
         ),
@@ -122,11 +148,8 @@ class _HistoryTile extends StatelessWidget {
                   '${context.tr(title)} · ${context.tr(e.resultKey)}',
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
-                Text(fmtDate(context, e.ts), style: const TextStyle(color: C.muted, fontSize: 13)),
-                Text(
-                  context.tr('history_meta', {'f': e.fieldName, 'v': e.model}),
-                  style: const TextStyle(color: C.muted, fontSize: 13),
-                ),
+                Text(fmtDate(context, e.ts), style: const TextStyle(color: C.muted, fontSize: 14.5)),
+                Text(e.fieldName, style: const TextStyle(color: C.muted, fontSize: 14.5)),
               ],
             ),
           ),

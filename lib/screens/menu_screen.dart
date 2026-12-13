@@ -4,11 +4,17 @@ import 'package:provider/provider.dart';
 
 import '../l10n/strings.dart';
 import '../logic/analysis.dart';
+import '../logic/extra_analysis.dart';
+import '../logic/ml.dart';
+import '../logic/phone.dart';
 import '../services/db.dart';
+import '../services/sms.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'admin_tester_screen.dart';
 import 'fields_screen.dart' show confirm;
+import 'history_screen.dart' show exportHistoryCsv;
 
 class MenuScreen extends StatefulWidget {
   const MenuScreen({super.key});
@@ -18,6 +24,7 @@ class MenuScreen extends StatefulWidget {
 
 class _MenuScreenState extends State<MenuScreen> {
   final _profile = Db.profile();
+  final _admin = Db.isAdmin();
   final _feedback = TextEditingController();
   bool _sending = false;
 
@@ -74,10 +81,33 @@ class _MenuScreenState extends State<MenuScreen> {
     }
   }
 
-  Widget _heading(String key) => Padding(
-    padding: const EdgeInsets.only(top: 20, bottom: 8),
-    child: Text(context.tr(key), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+  /// A titled group: icon and heading, then its content.
+  Widget _section(String key, IconData icon, Widget child) => Padding(
+    padding: const EdgeInsets.only(top: 24),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(icon, color: C.olive, size: 24),
+            const SizedBox(width: 8),
+            Text(context.tr(key), style: headStyle(context.isAr, size: 24)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        child,
+      ],
+    ),
   );
+
+  Future<void> _exportAll() async {
+    try {
+      final all = await Db.history().first;
+      if (mounted) await exportHistoryCsv(context, all);
+    } catch (_) {
+      if (mounted) toast(context, context.tr('err_generic'));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -88,17 +118,7 @@ class _MenuScreenState extends State<MenuScreen> {
         showBack: true,
         children: [
           DisplayTitle(context.tr('menu')),
-          _heading('language'),
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'en', label: Text('EN')),
-              ButtonSegment(value: 'ar', label: Text('عربي')),
-            ],
-            selected: {app.locale},
-            showSelectedIcon: false,
-            onSelectionChanged: (s) => app.setLocale(s.first),
-          ),
-          _heading('account'),
+          gap12,
           StreamBuilder<Map<String, dynamic>>(
             stream: _profile,
             builder: (context, snap) {
@@ -107,42 +127,154 @@ class _MenuScreenState extends State<MenuScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   AppCard(
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        CircleAvatar(
-                          backgroundColor: C.soilBg,
-                          child: Text(
-                            name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-                            style: const TextStyle(color: C.soilFg, fontWeight: FontWeight.w800),
-                          ),
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 28,
+                              backgroundColor: C.soilBg,
+                              child: Text(
+                                name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+                                style: headStyle(context.isAr, size: 28, color: C.soilFg),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(name.isEmpty ? '—' : name, style: headStyle(context.isAr, size: 24)),
+                                  Text(user?.email ?? '', style: const TextStyle(color: C.muted)),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            '$name · ${user?.email ?? ''}',
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
+                        gap12,
+                        OutlinedButton.icon(
+                          onPressed: _logout,
+                          icon: const Icon(Icons.logout),
+                          label: Text(context.tr('log_out')),
                         ),
                       ],
                     ),
                   ),
-                  gap8,
-                  OutlinedButton.icon(
-                    onPressed: _logout,
-                    icon: const Icon(Icons.logout),
-                    label: Text(context.tr('log_out')),
+                  _section(
+                    'language',
+                    Icons.language_outlined,
+                    SegmentedButton<String>(
+                      segments: const [
+                        ButtonSegment(value: 'en', label: Text('EN')),
+                        ButtonSegment(value: 'ar', label: Text('عربي')),
+                      ],
+                      selected: {app.locale},
+                      showSelectedIcon: false,
+                      onSelectionChanged: (s) => app.setLocale(s.first),
+                    ),
                   ),
+                  _section('notifications', Icons.notifications_none, _NotifyCard(profile: snap.data ?? const {})),
                 ],
               );
             },
           ),
-          _heading('about'),
-          AppCard(child: Text(context.tr('about_text'))),
-          _heading('about_models'),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          _section(
+            'data_privacy',
+            Icons.shield_outlined,
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(context.tr('privacy_text'), style: const TextStyle(color: C.muted)),
+                    ),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.download_outlined, color: C.olive),
+                    title: Text(context.tr('export_all_t'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text(context.tr('export_all_s')),
+                    onTap: _exportAll,
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: Icon(Icons.delete_forever_outlined, color: Tone.bad.fg),
+                    title: Text(
+                      context.tr('delete_account'),
+                      style: TextStyle(color: Tone.bad.fg, fontWeight: FontWeight.w600),
+                    ),
+                    onTap: _deleteAccount,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          _section(
+            'help',
+            Icons.help_outline,
+            AppCard(
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (final k in ['pair', 'colors', 'locked', 'manual', 'sms', 'csv'])
+                    ExpansionTile(
+                      shape: const Border(),
+                      title: Text(context.tr('faq_${k}_q'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                      expandedAlignment: AlignmentDirectional.centerStart,
+                      children: [Text(context.tr('faq_${k}_a'))],
+                    ),
+                ],
+              ),
+            ),
+          ),
+          _section(
+            'send_feedback',
+            Icons.chat_bubble_outline,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                TextField(
+                  controller: _feedback,
+                  minLines: 3,
+                  maxLines: 6,
+                  decoration: InputDecoration(
+                    hintText: context.tr('feedback_hint'),
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.all(14),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: C.line),
+                    ),
+                  ),
+                ),
+                gap12,
+                FilledButton(onPressed: _sending ? null : _send, child: Text(context.tr('submit'))),
+              ],
+            ),
+          ),
+          _section(
+            'about',
+            Icons.info_outline,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppCard(child: Text(context.tr('about_text'))),
+                gap8,
+                AppCard(
+                  padding: EdgeInsets.zero,
+                  child: ExpansionTile(
+                    shape: const Border(),
+                    title: Text(context.tr('about_models'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                    expandedAlignment: AlignmentDirectional.centerStart,
+                    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                 for (final (key, acc) in [('fertilizer_model', fertAccuracy), ('irrigation_model', irrAccuracy)]) ...[
                   Text(context.tr(key), style: const TextStyle(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 2),
@@ -155,63 +287,158 @@ class _MenuScreenState extends State<MenuScreen> {
                   ),
                   gap12,
                 ],
-                Text(context.tr('model_limits'), style: const TextStyle(color: C.muted, fontSize: 13)),
-              ],
-            ),
-          ),
-          _heading('privacy'),
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(context.tr('privacy_text')),
-                gap12,
-                OutlinedButton.icon(
-                  onPressed: _deleteAccount,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Tone.bad.fg,
-                    side: BorderSide(color: Tone.bad.fg),
+                for (final (key, m) in [('soil_model', Models.soilHealth), ('crop_model', Models.crop)])
+                  if (extraAccuracy(m) case final acc?) ...[
+                    Text(context.tr(key), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text(
+                      context.tr('model_acc_short', {
+                        'a': acc.accuracy.toStringAsFixed(1),
+                        'f': acc.f1.toStringAsFixed(3),
+                      }),
+                    ),
+                    gap12,
+                  ],
+                Text(context.tr('model_limits'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
+                    ],
                   ),
-                  icon: const Icon(Icons.delete_forever_outlined),
-                  label: Text(context.tr('delete_account')),
                 ),
               ],
             ),
           ),
-          _heading('help'),
-          AppCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (final k in ['pair', 'colors', 'locked'])
-                  ExpansionTile(
-                    shape: const Border(),
-                    title: Text(context.tr('faq_${k}_q'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                    expandedAlignment: AlignmentDirectional.centerStart,
-                    children: [Text(context.tr('faq_${k}_a'))],
+          FutureBuilder<bool>(
+            future: _admin,
+            builder: (context, snap) => snap.data != true
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: AppCard(
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AdminTesterScreen())),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.science_outlined, color: C.soilFg),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(context.tr('admin_open'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                                Text(context.tr('admin_open_sub'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-              ],
-            ),
           ),
-          _heading('send_feedback'),
+        ],
+      ),
+    );
+  }
+}
+
+/// Notification choices and the phone number for urgent SMS alerts.
+class _NotifyCard extends StatefulWidget {
+  const _NotifyCard({required this.profile});
+  final Map<String, dynamic> profile;
+  @override
+  State<_NotifyCard> createState() => _NotifyCardState();
+}
+
+class _NotifyCardState extends State<_NotifyCard> {
+  late final _phone = TextEditingController(text: widget.profile['phone'] as String? ?? '');
+  late bool _sms = widget.profile['smsAlerts'] == true;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final raw = _phone.text.trim();
+    final phone = raw.isEmpty ? null : normalizePhone(raw);
+    if (raw.isNotEmpty && phone == null) {
+      toast(context, context.tr('err_phone'));
+      return;
+    }
+    if (_sms && phone == null) {
+      toast(context, context.tr('sms_needs_phone'));
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await Db.saveSmsSettings(phone: phone, smsAlerts: _sms, lang: context.read<AppState>().locale);
+      _phone.text = phone ?? '';
+      if (mounted) toast(context, context.tr('phone_saved'));
+    } catch (_) {
+      if (mounted) toast(context, context.tr('err_generic'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _test() async {
+    setState(() => _busy = true);
+    try {
+      final ok = await SmsAlerts.sendTest();
+      if (mounted) toast(context, context.tr(ok ? 'sms_test_queued' : 'sms_needs_phone'));
+    } catch (_) {
+      if (mounted) toast(context, context.tr('err_generic'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.profile;
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: p['urgentAlerts'] != false,
+            onChanged: (v) => Db.updateProfile({'urgentAlerts': v ?? true}),
+            title: Text(context.tr('urgent_alerts')),
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: p['dailyRecs'] != false,
+            onChanged: (v) => Db.updateProfile({'dailyRecs': v ?? true}),
+            title: Text(context.tr('daily_recs')),
+          ),
+          const Divider(height: 24),
           TextField(
-            controller: _feedback,
-            minLines: 3,
-            maxLines: 6,
-            decoration: InputDecoration(
-              hintText: context.tr('feedback_hint'),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: C.line),
-              ),
-            ),
+            controller: _phone,
+            keyboardType: TextInputType.phone,
+            textDirection: TextDirection.ltr,
+            decoration: InputDecoration(labelText: context.tr('phone_number'), hintText: '+968 9XXX XXXX'),
           ),
+          const SizedBox(height: 6),
+          Text(context.tr('phone_help'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(context.tr('sms_alerts_toggle')),
+            value: _sms,
+            onChanged: (v) => setState(() => _sms = v),
+          ),
+          Text(context.tr('sms_note'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
           gap12,
-          FilledButton(onPressed: _sending ? null : _send, child: Text(context.tr('submit'))),
+          FilledButton(
+            onPressed: _busy ? null : _save,
+            child: Text(context.tr('save')),
+          ),
+          gap8,
+          OutlinedButton(
+            onPressed: _busy ? null : _test,
+            child: Text(context.tr('sms_test')),
+          ),
         ],
       ),
     );

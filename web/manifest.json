@@ -5,8 +5,8 @@
     "display": "standalone",
     "background_color": "#FEFAE0",
     "theme_color": "#475835",
-    "description": "Baidar – smart fertilizer and irrigation advice for your farm.",
-    "orientation": "portrait-primary",
+    "description": "Baidar – soil health, crop, fertilizer and irrigation advice for a greener future.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

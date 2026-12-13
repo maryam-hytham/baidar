@@ -50,7 +50,7 @@ class FertilizerScreen extends StatelessWidget {
               children: [
                 Bar(mFill, C.irrFg),
                 gap8,
-                Text(context.tr('checks_again'), style: const TextStyle(color: C.muted, fontSize: 13)),
+                Text(context.tr('checks_again'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
               ],
             ),
           ),
@@ -82,7 +82,7 @@ class FertilizerScreen extends StatelessWidget {
               const SizedBox(height: 4),
               Text(context.tr(fert.whatKey!)),
               gap12,
-              Text(context.tr('other_options'), style: const TextStyle(color: C.muted, fontSize: 13)),
+              Text(context.tr('other_options'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
               const SizedBox(height: 6),
               Wrap(
                 spacing: 6,
@@ -93,7 +93,7 @@ class FertilizerScreen extends StatelessWidget {
                       label: Text('${context.tr(key)} · ${(p * 100).round()}%'),
                       backgroundColor: C.fertBg,
                       side: BorderSide.none,
-                      labelStyle: const TextStyle(color: C.fertFg, fontWeight: FontWeight.w600, fontSize: 12),
+                      labelStyle: const TextStyle(color: C.fertFg, fontWeight: FontWeight.w600, fontSize: 13.5),
                       visualDensity: VisualDensity.compact,
                     ),
                 ],
@@ -115,19 +115,19 @@ class FertilizerScreen extends StatelessWidget {
             children: [
               Text(
                 context.tr('fert_used', {'s': context.tr(soilById(f.soil).key), 'c': crop}),
-                style: const TextStyle(color: C.muted, fontSize: 13),
+                style: const TextStyle(color: C.muted, fontSize: 14.5),
               ),
               if (!fert.cropKnown) ...[
                 const SizedBox(height: 4),
                 Text(
                   context.tr('crop_not_in_model', {'c': crop}),
-                  style: const TextStyle(color: C.muted, fontSize: 13),
+                  style: const TextStyle(color: C.muted, fontSize: 14.5),
                 ),
               ],
               const SizedBox(height: 4),
               Text(
                 context.tr('fert_model_line', {'a': fertAccuracy.accuracy.toStringAsFixed(1)}),
-                style: const TextStyle(color: C.muted, fontSize: 13),
+                style: const TextStyle(color: C.muted, fontSize: 14.5),
               ),
             ],
           ),

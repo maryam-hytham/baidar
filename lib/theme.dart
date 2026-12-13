@@ -9,21 +9,22 @@ class C {
   static const brown = Color(0xFF9B5B24);
   static const sand = Color(0xFFDDA15B);
   static const cream = Color(0xFFFEFAE0);
-  static const bg = cream;
+  static const bg = Color(0xFFFAFAFA); // final design: off-white
   static const card = Colors.white;
-  static const line = Color(0xFFE9E3CC);
-  static const text = Color(0xFF2A2E22);
-  static const muted = Color(0xFF6E6F62);
+  static const line = Color(0xFFDDDDDD);
+  static const text = Color(0xFF1E2118);
+  static const muted = Color(0xFF4A4B42); // darker grey: readable outdoors
 
   // Feature card tints (soil / crop / fertilizer / irrigation), built from the palette
-  static const soilBg = Color(0xFFF4E4D2);
-  static const soilFg = brown;
-  static const cropBg = Color(0xFFE6EDD6);
-  static const cropFg = olive;
-  static const fertBg = Color(0xFFF9E8CC);
-  static const fertFg = Color(0xFFB0732C);
-  static const irrBg = Color(0xFFDEEBEC);
-  static const irrFg = Color(0xFF3C7A8C);
+  static const soilBg = Color(0xFFF2E6DB);
+  static const soilFg = Color(0xFF8B5A2B);
+  static const cropBg = Color(0xFFE2ECD3);
+  static const cropFg = Color(0xFF4F7F22);
+  static const fertBg = Color(0xFFF8EBD0);
+  static const fertFg = Color(0xFFB97B1E);
+  static const irrBg = Color(0xFFD9E8F1);
+  static const irrFg = Color(0xFF2A7BA9);
+  static const lime = Color(0xFF86A800); // season progress bar
 }
 
 /// Traffic-light tones used for chips, scales and rings.
@@ -31,24 +32,30 @@ enum Tone { good, ok, warn, bad, neutral }
 
 extension ToneColors on Tone {
   Color get fg => switch (this) {
-    Tone.good => const Color(0xFF55762F),
-    Tone.ok => const Color(0xFF9A7A1E),
-    Tone.warn => const Color(0xFFBF6F22),
-    Tone.bad => const Color(0xFFB4402C),
-    Tone.neutral => const Color(0xFF75766A),
+    Tone.good => const Color(0xFF2F4B1B),
+    Tone.ok => const Color(0xFF5D4A00),
+    Tone.warn => const Color(0xFF8A4A0F),
+    Tone.bad => const Color(0xFF7C2A12),
+    Tone.neutral => const Color(0xFF5F5F5F),
   };
   Color get bg => switch (this) {
-    Tone.good => const Color(0xFFE3EBD1),
-    Tone.ok => const Color(0xFFF5EBC6),
-    Tone.warn => const Color(0xFFF8E2C4),
-    Tone.bad => const Color(0xFFF5D9CF),
-    Tone.neutral => const Color(0xFFECE9DA),
+    Tone.good => const Color(0xFFDDE8CF),
+    Tone.ok => const Color(0xFFF7E7AE),
+    Tone.warn => const Color(0xFFF9E0BF),
+    Tone.bad => const Color(0xFFF5D8CC),
+    Tone.neutral => const Color(0xFFEAEAEA),
   };
 }
 
 TextStyle displayStyle(bool ar, {Color color = C.olive, double size = 40}) => ar
     ? GoogleFonts.cairo(fontSize: size * 0.9, fontWeight: FontWeight.w800, color: color, height: 1.15)
     : GoogleFonts.poppins(fontSize: size * 0.85, fontWeight: FontWeight.w600, color: color, height: 1.1);
+
+/// Bold style for card titles, buttons and labels (Poppins for English, Cairo for Arabic, as on the live app).
+/// Sizes were set for a condensed face, so Poppins is drawn a little smaller.
+TextStyle headStyle(bool ar, {Color color = C.olive, double size = 20}) => ar
+    ? GoogleFonts.cairo(fontSize: size * 0.85, fontWeight: FontWeight.w700, color: color)
+    : GoogleFonts.poppins(fontSize: size * 0.78, fontWeight: FontWeight.w600, color: color);
 
 /// Applies a Google font to every style of [t] (keeps each style's weight/size).
 TextTheme _fonted(TextTheme t, TextStyle Function({TextStyle? textStyle}) font) => TextTheme(
@@ -79,47 +86,36 @@ ThemeData buildTheme(bool ar) {
     base.textTheme,
     ar ? GoogleFonts.cairo : GoogleFonts.poppins,
   ).apply(bodyColor: C.text, displayColor: C.text);
+  const underline = BorderSide(color: Color(0xFFBDBDBD), width: 2);
   return base.copyWith(
     textTheme: textTheme,
     inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: C.line),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFE4DDC3)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: C.olive, width: 1.6),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: Tone.bad.fg),
-      ),
-      labelStyle: const TextStyle(color: C.muted),
-      floatingLabelStyle: const TextStyle(color: C.olive),
+      filled: false,
+      contentPadding: const EdgeInsets.symmetric(vertical: 14),
+      border: const UnderlineInputBorder(borderSide: underline),
+      enabledBorder: const UnderlineInputBorder(borderSide: underline),
+      focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: C.olive, width: 2)),
+      errorBorder: UnderlineInputBorder(borderSide: BorderSide(color: Tone.bad.fg, width: 2)),
+      labelStyle: headStyle(ar, color: const Color(0xFF5A5A5A), size: 19),
+      floatingLabelStyle: headStyle(ar, color: C.olive, size: 17),
+      hintStyle: const TextStyle(color: Color(0xFF6A6A6A)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: C.olive,
         foregroundColor: Colors.white,
-        minimumSize: const Size.fromHeight(54),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        minimumSize: const Size.fromHeight(56),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        textStyle: headStyle(ar, size: 22, color: Colors.white),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: C.olive,
-        minimumSize: const Size.fromHeight(50),
-        side: const BorderSide(color: C.olive, width: 1.2),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        minimumSize: const Size.fromHeight(52),
+        side: const BorderSide(color: C.olive, width: 2),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        textStyle: headStyle(ar, size: 20),
       ),
     ),
     textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: C.olive)),
@@ -139,7 +135,7 @@ ThemeData buildTheme(bool ar) {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: C.cream,
+      backgroundColor: C.bg,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
     ),
     dialogTheme: DialogThemeData(

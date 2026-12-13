@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -12,11 +13,13 @@ class OnboardingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final app = context.read<AppState>();
+    void done() => app.finishOnboarding(FirebaseAuth.instance.currentUser!.uid);
     final items = [
-      (Icons.water_drop_outlined, 'irrigation', 'ob_irr', C.irrBg, C.irrFg),
+      (Icons.layers_outlined, 'soil_health', 'ob_soil', C.soilBg, C.soilFg),
+      (Icons.eco_outlined, 'crop_rec', 'ob_crop', C.cropBg, C.cropFg),
       (Icons.spa_outlined, 'fertilizer', 'ob_fert', C.fertBg, C.fertFg),
-      (Icons.notifications_active_outlined, 'ob_alerts_t', 'ob_alerts', C.soilBg, C.soilFg),
-      (Icons.insights_outlined, 'ob_dash_t', 'ob_dash', C.cropBg, C.cropFg),
+      (Icons.water_drop_outlined, 'irrigation', 'ob_irr', C.irrBg, C.irrFg),
+      (Icons.edit_note_outlined, 'qc_title', 'ob_manual', C.cropBg, C.cropFg),
     ];
     return Scaffold(
       body: SafeArea(
@@ -29,7 +32,7 @@ class OnboardingScreen extends StatelessWidget {
                   const LangButton(),
                   const Spacer(),
                   OutlinedButton(
-                    onPressed: app.finishOnboarding,
+                    onPressed: done,
                     style: OutlinedButton.styleFrom(minimumSize: const Size(64, 34), foregroundColor: C.text),
                     child: Text(context.tr('skip')),
                   ),
@@ -40,7 +43,7 @@ class OnboardingScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
                 children: [
-                  const Center(child: LogoFull(height: 150)),
+                  const Center(child: LogoFull(height: 110)),
                   const SizedBox(height: 24),
                   DisplayTitle(context.tr('what_app_does'), null, 34),
                   gap16,
@@ -79,7 +82,7 @@ class OnboardingScreen extends StatelessWidget {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              child: FilledButton(onPressed: app.finishOnboarding, child: Text(context.tr('get_started'))),
+              child: FilledButton(onPressed: done, child: Text(context.tr('get_started'))),
             ),
           ],
         ),

@@ -242,11 +242,9 @@ IrrInputs irrigationInputs(Field f, Reading r, TreeModel m, [Weather? w]) {
       _clip('moist', r.moisture, irrClip, clipped),
       _clip('temp', r.temp, irrClip, clipped),
       _clip('hum', r.humidity, irrClip, clipped),
-      live ? w!.rainToday.clamp(0, 500).toDouble() : (m.json['fallbackRainfall'] as num).toDouble(),
-      live && w!.sunHours != null
-          ? w.sunHours!.clamp(0, 16).toDouble()
-          : (m.json['fallbackSunlight'] as num).toDouble(),
-      (m.json['defaultEt0'] as num).toDouble(),
+      live ? w!.rainToday.clamp(0, 500).toDouble() : m.extra['fallbackRainfall']!.toDouble(),
+      live && w!.sunHours != null ? w.sunHours!.clamp(0, 16).toDouble() : m.extra['fallbackSunlight']!.toDouble(),
+      m.extra['defaultEt0']!.toDouble(),
       m.cropCode(crop.irrName).toDouble(),
       m.soilCode(soil.irrName).toDouble(),
     ],

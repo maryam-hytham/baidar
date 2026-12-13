@@ -5,12 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AppState extends ChangeNotifier {
   AppState(this._prefs)
     : locale = _prefs.getString('locale') ?? 'en',
-      onboarded = _prefs.getBool('onboarded') ?? false,
       selectedFieldId = _prefs.getString('field');
 
   final SharedPreferences _prefs;
   String locale;
-  bool onboarded;
   String? selectedFieldId;
   int tab = 0;
 
@@ -24,9 +22,11 @@ class AppState extends ChangeNotifier {
 
   void toggleLocale() => setLocale(isAr ? 'en' : 'ar');
 
-  void finishOnboarding() {
-    onboarded = true;
-    _prefs.setBool('onboarded', true);
+  /// "What the app does" is shown once per account on each device.
+  bool onboardedFor(String uid) => _prefs.getBool('onboarded_$uid') ?? false;
+
+  void finishOnboarding(String uid) {
+    _prefs.setBool('onboarded_$uid', true);
     notifyListeners();
   }
 

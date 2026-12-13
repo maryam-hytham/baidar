@@ -162,12 +162,12 @@ class _PairDeviceScreenState extends State<PairDeviceScreen> {
           },
         ),
         gap16,
-        Text(context.tr('pair_note'), style: const TextStyle(color: C.muted, fontSize: 13)),
+        Text(context.tr('pair_note'), style: const TextStyle(color: C.muted, fontSize: 14.5)),
         if (_fieldArea != null) ...[
           gap8,
           Text(
             context.tr('pair_cover', {'a': _fieldArea!.toStringAsFixed(_fieldArea! % 1 == 0 ? 0 : 1)}),
-            style: const TextStyle(color: C.muted, fontSize: 13),
+            style: const TextStyle(color: C.muted, fontSize: 14.5),
           ),
         ],
         gap16,

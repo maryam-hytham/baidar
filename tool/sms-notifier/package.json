@@ -1,0 +1,9 @@
+{
+  "name": "baidar-sms-notifier",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sends the urgent SMS alerts queued by the Baidar app (collection smsQueue).",
+  "type": "module",
+  "scripts": { "start": "node index.js" },
+  "dependencies": { "firebase-admin": "^13.0.0" }
+}

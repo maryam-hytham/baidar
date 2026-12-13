@@ -265,6 +265,10 @@ const featureLabelKey = {
   'temp': 'r_temp',
   'hum': 'r_humidity',
   'moist': 'r_moisture',
+  'ph': 'r_ph',
+  'ec': 'r_ec',
+  'om': 'r_om',
+  'rain': 'r_rain_year',
 };
 
 /// "What the model looked at most:" + bullet list.
@@ -314,7 +318,7 @@ class WeatherCard extends StatelessWidget {
           (context.tr('w_rain48'), '${f1(w.rain48h)} mm'),
         ]),
         gap8,
-        Text(context.tr('w_source'), style: const TextStyle(color: C.muted, fontSize: 12)),
+        Text(context.tr('w_source'), style: const TextStyle(color: C.muted, fontSize: 13.5)),
       ],
     ),
   );

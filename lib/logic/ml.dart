@@ -11,17 +11,22 @@ import 'package:flutter/services.dart';
 /// standard-scale the 8 features, walk every tree, add the leaf values per class,
 /// then softmax.
 class TreeModel {
-  TreeModel._(this.json)
+  TreeModel._(Map<String, dynamic> json)
     : kind = json['kind'] as String,
       nClass = json['nclass'] as int,
       mean = _dl(json['mean']),
       scale = _dl(json['scale']),
       features = List<String>.from(json['features'] as List),
-      soils = List<String>.from(json['soil'] as List),
-      crops = List<String>.from(json['crop'] as List),
+      // Soil Health and Crop models have no soil / crop inputs, so these may be missing.
+      soils = List<String>.from((json['soil'] as List?) ?? const []),
+      crops = List<String>.from((json['crop'] as List?) ?? const []),
       labels = List<String>.from(json['labels'] as List),
-      fallbackSoil = json['fallbackSoil'] as int,
-      fallbackCrop = json['fallbackCrop'] as int {
+      fallbackSoil = (json['fallbackSoil'] as int?) ?? 0,
+      fallbackCrop = (json['fallbackCrop'] as int?) ?? 0,
+      extra = {
+        for (final e in json.entries)
+          if (e.value is num) e.key: e.value as num,
+      } {
     final trees = json['trees'] as List;
     final classes = json['treeClass'] as List;
     _treeClass = Int32List.fromList(classes.cast<int>());
@@ -55,11 +60,13 @@ class TreeModel {
     _base = kind == 'xgb' ? _dl(json['base']) : List<double>.filled(nClass, 0);
   }
 
-  final Map<String, dynamic> json;
   final String kind; // 'xgb' | 'lgb'
   final int nClass, fallbackSoil, fallbackCrop;
   final List<double> mean, scale;
   final List<String> features, soils, crops, labels;
+
+  /// Small numeric settings from the export (e.g. fallbackRainfall, defaultEt0).
+  final Map<String, num> extra;
 
   late final Int32List _treeClass, _roots, _feat, _left, _right;
   late final Float64List _thr, _leaf;
@@ -80,6 +87,22 @@ class TreeModel {
   });
 
   /// Class probabilities for one row of raw (unscaled) features in [features] order.
+  /// Single-output (regression) models: the predicted value, e.g. the soil health score from 0 to 100.
+  double predictScore(List<double> x) {
+    final z = _scaled(x);
+    var s = _base.isEmpty ? 0.0 : _base[0];
+    final xgb = kind == 'xgb';
+    for (var t = 0; t < _roots.length; t++) {
+      var i = _roots[t];
+      while (_feat[i] != -1) {
+        final v = z[_feat[i]];
+        i = (xgb ? v < _thr[i] : v <= _thr[i]) ? _left[i] : _right[i];
+      }
+      s += _leaf[i];
+    }
+    return s;
+  }
+
   List<double> predictProba(List<double> x) {
     final z = _scaled(x);
     final s = List<double>.of(_base);
@@ -129,31 +152,56 @@ class TreeModel {
   }
 }
 
-/// Loads both models once (in a background isolate where available).
+/// Loads the models once (in a background isolate where available).
+///
+/// Fertilizer and Irrigation are required. Soil Health and Crop Recommendation are optional:
+/// if their files are missing or fail to parse they stay null and their screens say so.
 class Models {
   Models._();
 
-  static TreeModel? fertilizer, irrigation;
+  static TreeModel? fertilizer, irrigation, soilHealth, soilScore, crop;
   static Future<void>? _loading;
 
+  /// Fertilizer and Irrigation are ready. The two smaller models are loaded first, so when this
+  /// is true [extraLoaded] is already final.
   static bool get loaded => fertilizer != null && irrigation != null;
+
+  /// Soil Health and Crop Recommendation are ready.
+  static bool get extraLoaded => soilHealth != null && crop != null;
 
   static Future<void> load() => _loading ??= _load();
 
   static Future<void> _load() async {
-    final f = await rootBundle.loadString('assets/models/fertilizer_model.json', cache: false);
-    final i = await rootBundle.loadString('assets/models/irrigation_model.json', cache: false);
-    fertilizer = TreeModel.fromJson(await compute(_decode, f));
-    irrigation = TreeModel.fromJson(await compute(_decode, i));
+    // One at a time, and the text is dropped once parsed, to keep memory low on phones and browsers.
+    soilHealth = await _loadOptional('soil_health_model.json');
+    soilScore = await _loadOptional('soil_score_model.json');
+    crop = await _loadOptional('crop_model.json');
+    irrigation = await _loadRequired('irrigation_model.json');
+    fertilizer = await _loadRequired('fertilizer_model.json');
+  }
+
+  static Future<TreeModel> _loadRequired(String file) async =>
+      TreeModel.fromJson(await compute(_decode, await rootBundle.loadString('assets/models/$file', cache: false)));
+
+  static Future<TreeModel?> _loadOptional(String file) async {
+    try {
+      return await _loadRequired(file);
+    } catch (e) {
+      debugPrint('Optional model $file not loaded: $e');
+      return null;
+    }
   }
 
   static Map<String, dynamic> _decode(String s) => jsonDecode(s) as Map<String, dynamic>;
 
   /// For tests: set models directly.
   @visibleForTesting
-  static void set(TreeModel fert, TreeModel irr) {
+  static void set(TreeModel fert, TreeModel irr, {TreeModel? soilHealth, TreeModel? soilScore, TreeModel? crop}) {
     fertilizer = fert;
     irrigation = irr;
+    Models.soilHealth = soilHealth;
+    Models.soilScore = soilScore;
+    Models.crop = crop;
     _loading = Future.value();
   }
 }
